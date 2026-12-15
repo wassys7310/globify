@@ -1,0 +1,87 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea, render_choice_grid, wizard_stepper with context %}
+{% from "macros/ui.html" import progress_bar, breadcrumb %}
+{% block title %}Profile: {{ heading }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([("Profile", url_for('student.profile')), (heading, None)]) }}{% endblock %}
+{% block page_title %}{{ heading }}{% endblock %}
+{% block page_subtitle %}Step {{ step }} of {{ total }} · {{ description }}{% endblock %}
+{% block content %}
+<div class="wizard">
+  <aside class="wizard-aside">
+    <div class="dashboard-card">
+      <div class="card-head"><span class="card-title">Profile</span><span class="text-muted text-sm">{{ profile.completion_percentage() }}%</span></div>
+      {{ progress_bar(profile.completion_percentage(), 'Profile completion', 'sm') }}
+      {{ wizard_stepper(sections, step) }}
+    </div>
+  </aside>
+
+  <section class="dashboard-card wizard-body" aria-labelledby="step-heading">
+    <h2 id="step-heading" class="visually-hidden">{{ heading }}</h2>
+    {% if form.errors %}
+      <div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please check the highlighted fields.</strong></div></div>
+    {% endif %}
+    <form class="form" method="post" action="{{ url_for('student.profile_step', step=step) }}" data-validate novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% if step == 1 %}
+        {{ render_field(form.full_name, autocomplete="name") }}
+        <div class="form-row">
+          {{ render_field(form.phone, autocomplete="tel", type="tel", placeholder="+39 333 123 4567") }}
+          {{ render_field(form.date_of_birth, autocomplete="bday", type="date") }}
+        </div>
+        <div class="form-row">
+          {{ render_field(form.country, autocomplete="country-name", list="country-list") }}
+          {{ render_field(form.nationality, autocomplete="off", list="country-list", help="As shown on your passport.") }}
+        </div>
+        {{ render_field(form.city, autocomplete="address-level2") }}
+        <datalist id="country-list">{% for c in country_suggestions %}<option value="{{ c }}">{% endfor %}</datalist>
+      {% elif step == 2 %}
+        {{ render_field(form.current_education) }}
+        {{ render_field(form.institution, autocomplete="organization") }}
+        <div class="form-row">
+          {{ render_field(form.field_of_study, placeholder="e.g. Computer Engineering") }}
+          {{ render_field(form.graduation_year, type="number", inputmode="numeric") }}
+        </div>
+      {% elif step == 3 %}
+        <div class="form-row">
+          {{ render_field(form.gpa, type="number", inputmode="decimal", help="Your overall average, as on your transcript.") }}
+          {{ render_field(form.gpa_scale) }}
+        </div>
+        {{ render_textarea(form.academic_notes, "Awards, rank in class, thesis or research. Optional.", 4) }}
+      {% elif step == 4 %}
+        {{ render_field(form.english_test) }}
+        <div class="form-row">
+          {{ render_field(form.english_score, placeholder="e.g. 7.0 or 98", help="Leave empty if you haven't taken the test yet.") }}
+          {{ render_field(form.english_test_date, type="date") }}
+        </div>
+        {{ render_field(form.english_section_min, type="number", inputmode="decimal", step="0.5", help="Your lowest section (reading, writing, listening or speaking) on the same test. Used only where a program lists a minimum for each section.") }}
+      {% elif step == 5 %}
+        {{ render_field(form.work_experience_years, type="number", inputmode="decimal", help="Internships count. Enter 0 if you have none.") }}
+        {{ render_textarea(form.work_experience_summary, "Roles, companies and what you worked on. Optional.", 5) }}
+      {% elif step == 6 %}
+        <div class="form-row">
+          {{ render_field(form.budget_annual, type="number", inputmode="numeric", help="What you can spend per year on tuition and living costs together.") }}
+          {{ render_field(form.budget_currency) }}
+        </div>
+        <p class="form-note">{{ icon('info', 14) }} Not sure? The <a href="{{ url_for('main.cost_calculator') }}" target="_blank" rel="noopener">cost calculator</a> helps you build an estimate.</p>
+      {% elif step == 7 %}
+        {{ render_choice_grid(form.preferred_countries, "Pick as many as you like. You can change this at any time.") }}
+      {% elif step == 8 %}
+        {{ render_field(form.preferred_degree) }}
+        {{ render_choice_grid(form.preferred_fields, "Fields available in our program directory.") }}
+        {{ render_field(form.preferred_intake) }}
+      {% elif step == 9 %}
+        {{ render_textarea(form.career_goals, "The roles, industries or countries you are aiming for. This helps your expert tailor advice.", 7) }}
+      {% endif %}
+
+      <div class="wizard-actions">
+        {% if step > 1 %}<a class="btn btn-ghost" href="{{ url_for('student.profile_step', step=step - 1) }}">{{ icon('chevron-left', 16) }} Back</a>{% endif %}
+        <span class="wizard-spacer"></span>
+        <button class="btn btn-secondary" type="submit" name="action" value="exit">Save and exit</button>
+        <button class="btn btn-primary" type="submit" name="action" value="next">{{ 'Save and continue' if step < total else 'Save and finish' }}{% if step < total %} {{ icon('chevron-right', 16) }}{% endif %}</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

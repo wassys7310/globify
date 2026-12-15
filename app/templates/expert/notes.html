@@ -1,0 +1,48 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state %}
+{% from "macros/expert.html" import student_link with context %}
+{% block title %}Notes{% endblock %}
+{% block page_title %}Private notes{% endblock %}
+{% block page_subtitle %}Visible to experts and administrators only. Students never see these.{% endblock %}
+{% block content %}
+<form class="toolbar" method="get" action="{{ url_for('expert.notes') }}" role="search">
+  <label class="visually-hidden" for="n-student">Student</label>
+  <select class="input select input-sm" id="n-student" name="student" data-autosubmit>
+    <option value="">All students</option>
+    {% for sid, name in students %}<option value="{{ sid }}" {% if sid == student_id %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="n-q">Search notes</label>
+  <input class="input input-sm" id="n-q" type="search" name="q" value="{{ q }}" placeholder="Search notes" maxlength="100">
+  <button class="btn btn-secondary btn-sm" type="submit">Search</button>
+</form>
+{% if student_id %}
+<section class="dashboard-card">
+  <form class="form" method="post" action="{{ url_for('expert.note_create', student_id=student_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+    <label class="form-label" for="note-body">New note</label>
+    <textarea class="input" id="note-body" name="body" rows="3" maxlength="4000" required></textarea>
+    <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save note</button></div>
+  </form>
+</section>
+{% endif %}
+<section class="dashboard-card">
+  {% if items %}
+    <ul class="note-list">
+      {% for n in items %}
+        <li class="note">
+          <div class="note-meta note-top">{{ student_link(n.student) }}<span>{{ n.created_at|time_ago }}{% if n.expert and n.expert_id != current_user.id %} · by {{ n.expert.full_name }}{% endif %}</span></div>
+          <p class="note-body">{{ n.body|nl2br }}</p>
+          {% if n.expert_id == current_user.id %}
+            <form method="post" action="{{ url_for('expert.note_delete', note_id=n.id) }}" data-confirm="Delete this note?" data-confirm-label="Delete" class="note-delete">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+              <button class="btn btn-ghost btn-sm" type="submit">Delete</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    {{ empty_state('No notes yet', 'Add notes from a student\'s page, under "Private notes". Pick a student above to add one here.', 'notes') }}
+  {% endif %}
+</section>
+{% endblock %}

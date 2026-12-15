@@ -1,0 +1,41 @@
+{% extends "student/visa/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import breadcrumb, badge, local_time %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}Visa application: {{ case.country.name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Visa Center', url_for('student.visa', case=case.id)), (case.country.name, None)]) }}{% endblock %}
+{% block page_title %}{{ case.country.name }} visa application{% endblock %}
+{% block page_subtitle %}{{ case.nationality.demonym }} nationality · {{ case.category.name if case.category else 'Visa category not chosen' }}{% endblock %}
+{% block page_actions %}{{ badge(case.status_label, case.status_tone) }}{% endblock %}
+{% block content %}
+{{ v.subnav(tab, case) }}{{ v.case_switch(cases, case, 'visa_case') }}
+<section class="dashboard-card" aria-labelledby="progress-title"><h2 id="progress-title" class="card-title">Progress</h2>{{ v.stepper(stages) }}</section>
+<div class="detail-columns visa-columns">
+  <section class="dashboard-card" aria-labelledby="edit-title"><h2 id="edit-title" class="card-title">Update application</h2>
+    <form class="form" method="post" action="{{ url_for('student.visa_case', case_id=case.id) }}" novalidate data-validate>{{ form.hidden_tag() }}
+      {% if form.errors %}<div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please fix the highlighted fields.</strong></div></div>{% endif %}
+      {{ render_field(form.status) }}
+      <div class="form-row">{{ render_field(form.target_date, type="date", help="When you want to submit.") }}{{ render_field(form.documents_due, type="date", help="Set by the authority, or by you.") }}</div>
+      <div class="form-row">{{ render_field(form.appointment_date, type="date") }}{{ render_field(form.appointment_time, type="time", help="Local time at that place.") }}</div>
+      {{ render_field(form.appointment_place, placeholder="e.g. Visa application centre, New Delhi") }}
+      <div class="form-row">{{ render_field(form.submitted_on, type="date") }}{{ render_field(form.decided_on, type="date") }}</div>
+      {{ render_field(form.arrival_deadline, type="date", help="The latest arrival date your university gave you.") }}
+      {{ render_textarea(form.notes, "Only you can read these. Do not write passwords or passport numbers here.", 4) }}
+      <p class="card-footnote">These dates appear in your Deadline Center with reminders. You do not need to add them again.</p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div></form></section>
+  <aside class="detail-side">
+    <section class="dashboard-card" aria-labelledby="details"><h2 id="details" class="card-title">Application details</h2>
+      <form class="form" method="post" action="{{ url_for('student.visa_case_details', case_id=case.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ render_field(selection.nationality) }}{{ render_field(selection.category) }}{{ render_field(selection.level) }}
+        <p class="form-help">Changing these changes which requirements apply. What you already ticked is kept.</p>
+        <div class="form-actions"><button class="btn btn-secondary btn-sm" type="submit">Save details</button></div></form></section>
+    <section class="dashboard-card" aria-labelledby="history-title"><h2 id="history-title" class="card-title">History</h2>
+      <ol class="timeline">{% for e in case.events[:40] %}<li><span class="timeline-text">{{ e.label }}{% if e.old_value and e.new_value %}: {{ e.old_value }} to {{ e.new_value }}{% elif e.new_value %}: {{ e.new_value }}{% elif e.old_value %}: {{ e.old_value }} removed{% endif %}</span><span class="timeline-meta">{{ local_time(e.created_at, '%d %b %Y, %H:%M') }}</span></li>{% endfor %}</ol>
+      {% if case.events|length > 40 %}<p class="text-muted text-sm">Showing the latest 40 of {{ case.events|length }}.</p>{% endif %}</section>
+    <section class="dashboard-card" aria-labelledby="delete-title"><h2 id="delete-title" class="card-title">Delete this application</h2><p class="card-text">Removes the tracker, checklist and history. To keep the history, set the status to Withdrawn instead.</p>
+      <form method="post" action="{{ url_for('student.visa_case_delete', case_id=case.id) }}" data-confirm="Delete your visa application for {{ case.country.name }}, with its checklist and history? This cannot be undone." data-confirm-title="Delete application?" data-confirm-label="Delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">{{ icon('trash', 15) }} Delete application</button></form></section>
+  </aside>
+</div>
+{% endblock %}

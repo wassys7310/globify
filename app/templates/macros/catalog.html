@@ -1,0 +1,343 @@
+{# Catalogue components shared by public pages (and the student area in Phase 3). #}
+{% from "macros/ui.html" import badge, breadcrumb %}
+
+{% macro external_link(url, label=None, cls="") -%}
+  {% set href = url|safe_url %}
+  {% if href %}<a class="external-link {{ cls }}" href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ label or href|url_host }}{{ icon('external', 14) }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+{%- endmacro %}
+
+{# Verification notice: demo data is never presented as verified. #}
+{% macro verify_note(item, compact=False) %}
+  {% set verified = item.is_verified %}
+  <div class="verify-note {{ 'is-verified' if verified else 'is-demo' }}{% if compact %} is-compact{% endif %}" role="note">
+    {{ icon('shield' if verified else 'alert', 16) }}
+    <div>
+      <strong>{{ item.verification_label }}</strong>
+      {% if not compact %}
+        <span>
+          {% if item.official_url|safe_url %}Official source: {{ external_link(item.official_url) }}
+          {% else %}Official source not added yet.{% endif %}
+        </span>
+      {% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
+{# The country's flag, or its ISO code when there is no flag drawing. Decorative: the name is always next to it. #}
+{% macro country_code(country, cls="") -%}
+  {% set file = flag_file(country.iso_code) %}
+  {% if file %}<img class="flag {{ cls }}" src="{{ url_for('static', filename=file) }}" alt="" width="30" height="20" loading="lazy" decoding="async">
+  {%- else %}<span class="country-code {{ cls }}" aria-hidden="true">{{ country.iso_code or country.name[:2]|upper }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro save_button(kind, item_id, with_label=False, name=None) %}
+  {# Students save with a POST form (enhanced to fetch by main.js); visitors are sent to log in. #}
+  {% if current_user.is_authenticated and current_user.is_student %}
+    {% set is_saved = (kind, item_id) in (shortlisted or ()) %}
+    <form method="post" action="{{ url_for('student.shortlist_toggle') }}" class="save-form" data-save-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="type" value="{{ kind }}"><input type="hidden" name="id" value="{{ item_id }}">
+      <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+      <button class="{{ 'btn btn-secondary' if with_label else 'icon-btn' }} save-btn{% if is_saved %} is-saved{% endif %}" type="submit"
+              aria-pressed="{{ 'true' if is_saved else 'false' }}" {% if name %}data-item-name="{{ name }}"{% endif %}
+              aria-label="{{ ('Remove ' ~ name ~ ' from shortlist' if name else 'Remove from shortlist') if is_saved else ('Save ' ~ name ~ ' to shortlist' if name else 'Save to shortlist') }}"
+              title="{{ 'Saved to your shortlist' if is_saved else 'Save to shortlist' }}">
+        {{ icon('bookmark', 18) }}{% if with_label %}<span data-save-label>{{ 'Saved' if is_saved else 'Save' }}</span>{% endif %}
+      </button>
+    </form>
+  {% elif not current_user.is_authenticated %}
+    <a class="{{ 'btn btn-secondary' if with_label else 'icon-btn' }} save-btn" href="{{ url_for('auth.login', next=request.full_path.rstrip('?')) }}" aria-label="{{ 'Log in to save ' ~ name if name else 'Log in to save' }}" title="Log in to save">{{ icon('bookmark', 18) }}{% if with_label %}<span>Save</span>{% endif %}</a>
+  {% endif %}
+{% endmacro %}
+
+{# A destination: the flag as a banner, what is taught there and how much is listed. #}
+{% macro country_card(country, programs=None, heading='h3') %}
+  {% set n_uni = country.universities|length %}
+  <article class="dest-card">
+    <span class="dest-cover" aria-hidden="true">{{ country_code(country, 'dest-flag') }}</span>
+    <div class="dest-body">
+      <p class="dest-region">{{ country.region or 'Destination' }}</p>
+      <{{ heading }} class="dest-name"><a class="stretched" href="{{ url_for('main.country', slug=country.slug) }}">{{ country.name }}</a></{{ heading }}>
+      {% if country.popular_field_list %}<p class="dest-fields">{{ country.popular_field_list[:3]|join(', ') }}</p>{% endif %}
+      {% if country.languages %}<p class="dest-lang">{{ icon('language', 15) }}<span>{{ country.languages }}</span></p>{% endif %}
+      <p class="dest-foot">
+        <span class="dest-counts"><span><b>{{ n_uni }}</b> universit{{ 'y' if n_uni == 1 else 'ies' }}</span>{% if programs is not none %}<span><b>{{ programs }}</b> program{{ '' if programs == 1 else 's' }}</span>{% endif %}</span>
+        <span class="dest-go" aria-hidden="true">Explore {{ icon('arrow-right', 15) }}</span>
+      </p>
+    </div>
+  </article>
+{% endmacro %}
+
+{% macro uni_logo(university, size="md") -%}
+  <span class="uni-logo uni-logo-{{ size }}" aria-hidden="true">{{ university.logo_initials }}</span>
+{%- endmacro %}
+
+{# ---------- Cards: one design for the homepage, the listings, search and the student workspace ---------- #}
+{% macro source_flag(item) -%}
+  {% if item.is_verified %}<span class="source-flag is-verified" title="Checked against the official source on {{ item.last_verified|date }}">{{ icon('shield', 13) }} Verified</span>
+  {% else %}<span class="demo-flag" title="{{ item.verification_label }}">Demo data</span>{% endif %}
+{%- endmacro %}
+
+{# Comparison is a student feature: visitors are asked to sign in, experts and admins do not see it.
+   catalog.js turns the link into a toggle for the compare tray; without it the link opens the comparison. #}
+{% macro compare_link(kind, item, sr_name, cls='btn btn-ghost btn-sm', size=15) -%}
+  {% if not current_user.is_authenticated or current_user.is_student %}
+    <a class="{{ cls }} compare-link" href="{{ url_for('student.compare', type=kind, ids=item.id) }}" data-compare="{{ kind }}" data-id="{{ item.id }}" data-name="{{ sr_name }}"
+       {% if not current_user.is_authenticated %}title="Sign in to compare"{% endif %}>{{ icon('columns', size, 'icon-add') }}{{ icon('check', size, 'icon-done') }} <span data-compare-text>Compare</span><span class="visually-hidden"> {{ sr_name }}</span></a>
+  {% endif %}
+{%- endmacro %}
+
+{% macro card_actions(kind, item, view_url, view_label="View") %}
+  {# Programs can share a name across universities, so their hidden label names the university too. #}
+  {% set sr_name = item.name ~ (' at ' ~ item.university.name if kind == 'program' else '') %}
+  <div class="card-actions">
+    <a class="btn btn-secondary btn-sm" href="{{ view_url }}">{{ view_label }}<span class="visually-hidden">: {{ sr_name }}</span></a>
+    {{ compare_link(kind, item, sr_name) }}
+    <span class="card-actions-end">{{ save_button(kind, item.id, name=sr_name) }}</span>
+  </div>
+{% endmacro %}
+
+{# One fact on a card. A missing value is always said in words, never left out or guessed. #}
+{% macro card_fact(icon_name, label, value, missing='Not specified') -%}
+  <div><dt>{{ icon(icon_name, 14) }} {{ label }}</dt>{% if value %}<dd>{{ value }}</dd>{% else %}<dd class="is-missing">{{ missing }}</dd>{% endif %}</div>
+{%- endmacro %}
+
+{# `facts` comes from catalog.university_card_facts (batched); without it the counts come from the loaded record. #}
+{% macro university_card(u, view="grid", facts=None) %}
+  {% set n = facts.programs if facts else u.programs|length %}
+  {% set fee = None %}
+  {% if facts and facts.fee_min is not none %}{% set fee = facts.fee_min|money ~ ('' if facts.fee_max == facts.fee_min else ' to ' ~ facts.fee_max|money) ~ ' per year' %}{% endif %}
+  <article class="entity-card uni-card has-cover view-{{ view }}">
+    <span class="uni-cover campus-{{ u.id % 4 }}" aria-hidden="true">{{ country_code(u.country) }}</span>
+    <div class="entity-head">
+      {{ uni_logo(u) }}
+      <div class="entity-head-text">
+        <h3 class="entity-title"><a class="stretched" href="{{ url_for('universities.detail', university_id=u.id) }}">{{ u.name }}</a></h3>
+        <p class="entity-sub">{{ icon('map-pin', 14) }} {{ u.city or 'City not specified' }}, {{ u.country.name }}</p>
+      </div>
+    </div>
+    {% if view == 'list' and u.description %}<p class="entity-text clamp-2">{{ u.description }}</p>{% endif %}
+    {% if u.study_area_list %}
+      <ul class="tag-list" aria-label="Study areas">
+        {% for area in u.study_area_list[:3] %}<li class="tag">{{ area }}</li>{% endfor %}
+        {% if u.study_area_list|length > 3 %}<li class="tag tag-more">+{{ u.study_area_list|length - 3 }}<span class="visually-hidden"> more</span></li>{% endif %}
+      </ul>
+    {% endif %}
+    <dl class="card-facts">
+      {{ card_fact('book', 'Programs', n ~ ' program' ~ ('' if n == 1 else 's') ~ ' listed') }}
+      {{ card_fact('graduation', 'Degree levels', u.degree_level_list|join(', ')) }}
+      {{ card_fact('wallet', 'Tuition', fee, 'Not verified yet') }}
+      {{ card_fact('university', 'Type', u.institution_type, 'Not recorded yet') }}
+    </dl>
+    <div class="card-foot">{{ source_flag(u) }}{% if facts and facts.scholarships %}<span class="fact-note">{{ icon('award', 14) }} {{ facts.scholarships }} scholarship{{ '' if facts.scholarships == 1 else 's' }} listed</span>{% endif %}
+      {{ card_actions('university', u, url_for('universities.detail', university_id=u.id), 'View details') }}</div>
+  </article>
+{% endmacro %}
+
+{% macro level_pill(level) -%}
+  <span class="level-pill{% if level == 'Master' %} is-master{% elif level == 'PhD' %} is-phd{% endif %}">{{ icon('graduation', 13) }} {{ level }}</span>
+{%- endmacro %}
+
+{# `facts` comes from catalog.program_card_facts (batched). #}
+{% macro program_card(p, view="grid", has_scholarships=None, facts=None) %}
+  {% set when = facts.next_deadline if facts else None %}
+  <article class="entity-card program-card view-{{ view }}">
+    <div>
+      <p class="card-top">{{ level_pill(p.degree_level) }}<span class="card-field">{{ p.field }}{% if p.specialization %} · {{ p.specialization }}{% endif %}</span></p>
+      <h3 class="entity-title"><a class="stretched" href="{{ url_for('programs.detail', program_id=p.id) }}">{{ p.name }}</a></h3>
+      <div class="card-uni">{{ uni_logo(p.university) }}<span><strong>{{ p.university.name }}</strong>{{ country_code(p.university.country) }}{% if p.university.city %}{{ p.university.city }}, {% endif %}{{ p.university.country.name }}</span></div>
+    </div>
+    {% if view == 'list' and p.description %}<p class="entity-text clamp-2">{{ p.description }}</p>{% endif %}
+    <dl class="card-facts">
+      {{ card_fact('clock', 'Duration', p.duration_label) }}
+      {{ card_fact('wallet', 'Tuition', p.verified_tuition|money ~ ' per year' if p.verified_tuition is not none else None) }}
+      {{ card_fact('language', 'Language', p.language) }}
+      {{ card_fact('calendar', 'Intake', p.intake) }}
+      {% if p.study_mode %}{{ card_fact('layers', 'Study mode', p.study_mode) }}{% endif %}
+    </dl>
+    <div class="card-notes">
+      {% if when %}<p class="fact-note is-good">{{ icon('calendar', 14) }} <span>Next verified deadline: {{ when|date }}</span></p>
+      {% else %}<p class="fact-note">{{ icon('calendar', 14) }} <span>{{ 'Deadline not specified yet' if p.verified_tuition is not none else 'Tuition and deadline not specified yet' }}</span></p>{% endif %}
+      {% if p.application_url|safe_url %}<p class="fact-note">{{ icon('external', 14) }} <span>Official application link on the program page</span></p>{% endif %}
+      {% if has_scholarships %}<p class="fact-note">{{ icon('award', 14) }} <span>Program or university scholarships listed</span></p>{% endif %}
+    </div>
+    <div class="card-foot">{{ source_flag(p) }}
+      {{ card_actions('program', p, url_for('programs.detail', program_id=p.id), 'View program') }}</div>
+  </article>
+{% endmacro %}
+
+{# The date of a verified deadline as a small calendar page. #}
+{% macro date_tile(when) -%}
+  <span class="date-tile" aria-hidden="true"><span>{{ when|date('%b') }}</span><strong>{{ when.day }}</strong><span>{{ when.year }}</span></span>
+{%- endmacro %}
+
+{% macro days_left(days) -%}
+  {{ 'Closes today' if days == 0 else ('1 day left' if days == 1 else days ~ ' days left') }}
+{%- endmacro %}
+
+{# A ticket: the funding and the deadline on the stub, the details next to it. `facts` and `match` are optional. #}
+{% macro scholarship_card(s, view="grid", facts=None, match=None) %}
+  {% set when = facts.next_deadline if facts else None %}
+  <article class="award scholarship-card view-{{ view }}">
+    <div class="award-stub">
+      <span class="award-stub-label">Funding</span>
+      <strong>{{ 'Fully funded (as stated)' if s.fully_funded else (s.funding_type or s.type_label or 'See the official call') }}</strong>
+      {% if when %}<p class="award-when{% if facts.days_left <= 30 %} is-soon{% endif %}">{{ date_tile(when) }}<span><b>{{ days_left(facts.days_left) }}</b>Next verified deadline: {{ when|date }}</span></p>
+      {% else %}<p class="award-when">{{ icon('calendar', 20) }}<span><b>Deadline not specified</b>Check the official call</span></p>{% endif %}
+    </div>
+    <div class="award-main">
+      <div class="award-top">{{ badge(s.status_label, s.status_tone) }}{% if s.type_label %}{{ badge(s.type_label, 'neutral') }}{% endif %}{{ source_flag(s) }}</div>
+      <div><h3 class="award-name"><a class="stretched" href="{{ url_for('scholarships.detail', scholarship_id=s.id) }}">{{ s.name }}</a></h3>
+        <p class="award-provider">{{ s.provider or 'Provider on official page' }}{% if s.university and s.university.name != s.provider %} · {{ s.university.name }}{% endif %}</p></div>
+      {% if view == 'list' and s.description %}<p class="entity-text clamp-2">{{ s.description }}</p>{% endif %}
+      <p class="award-meta">
+        <span>{% if s.country %}{{ country_code(s.country, 'flag-sm') }}{{ s.country.name }}{% else %}{{ icon('globe', 15) }} Multiple countries{% endif %}</span>
+        {% if s.degree_level_list %}<span>{{ icon('graduation', 15) }} {{ s.degree_level_list|join(', ') }}</span>{% endif %}
+        {% if s.field_list %}<span>{{ icon('book', 15) }} {{ s.field_list|join(', ') }}</span>{% endif %}
+      </p>
+      {% if facts is not none %}
+        <div class="card-notes">
+          <p class="fact-note">{{ icon('wallet', 14) }} <span>
+            {% if facts.covered or facts.partial %}{% if facts.covered %}Covers: {{ facts.covered|join(', ') }}{% endif %}{% if facts.covered and facts.partial %} · {% endif %}{% if facts.partial %}Partly: {{ facts.partial|join(', ') }}{% endif %}
+            {% else %}Funding details not specified{% endif %}</span></p>
+          <p class="fact-note">{{ icon('check' if facts.criteria else 'info', 14) }} <span>{% if facts.criteria %}{{ facts.criteria }} eligibility criteri{{ 'on' if facts.criteria == 1 else 'a' }} listed, {{ facts.criteria_verified }} verified{% else %}Eligibility criteria not listed in a structured form{% endif %}</span></p>
+        </div>
+      {% endif %}
+      {% if match %}
+        <p class="card-match">{{ badge(match[0], match[1]) }} <span class="text-muted text-sm">Listed scope and criteria compared with your profile, not a prediction</span></p>
+      {% endif %}
+      {{ card_actions('scholarship', s, url_for('scholarships.detail', scholarship_id=s.id), 'View scholarship') }}
+    </div>
+  </article>
+{% endmacro %}
+
+{# ---------- Filter controls ---------- #}
+{# `clears` names other filters that lose their meaning when this one changes (handled in catalog.js). #}
+{% macro filter_select(name, label, options, current, placeholder="Any", clears=None) %}
+  <div class="form-group">
+    <label class="form-label" for="f-{{ name }}">{{ label }}</label>
+    <select class="input select input-sm" id="f-{{ name }}" name="{{ name }}"{% if clears %} data-clears="{{ clears }}"{% endif %}>
+      <option value="">{{ placeholder }}</option>
+      {% for value, text in options %}
+        <option value="{{ value }}" {% if value|string == current|string %}selected{% endif %}>{{ text }}</option>
+      {% endfor %}
+    </select>
+  </div>
+{% endmacro %}
+
+{# A collapsible set of filters. It opens by itself when one of its filters is in use. #}
+{% macro filter_group(key, title, values, open=False) %}
+  {% set used = values|select|list|length %}
+  <details class="filter-group" data-group="{{ key }}"{% if open or used %} open{% endif %}>
+    <summary>{{ title }}{% if used %}<span class="filter-group-on">{{ used }}<span class="visually-hidden"> in use</span></span>{% endif %}{{ icon('chevron-down', 16) }}</summary>
+    <div class="filter-group-body">{{ caller() }}</div>
+  </details>
+{% endmacro %}
+
+{% macro filter_check(name, label, checked) -%}
+  <label class="check-inline"><input type="checkbox" id="f-{{ name }}" name="{{ name }}" value="1" {% if checked %}checked{% endif %} data-autosubmit-check> {{ label }}</label>
+{%- endmacro %}
+
+{# Verified figures only. With no verified fee in the catalogue there is nothing to filter, so the page says so. #}
+{% macro tuition_filter(filters, available, noun) %}
+  {% if available %}
+    <fieldset class="filter-checks">
+      <legend class="form-label">Annual tuition (EUR)</legend>
+      <div class="filter-range">
+        <label class="visually-hidden" for="f-min-tuition">Minimum annual tuition (EUR)</label>
+        <input class="input input-sm" type="number" min="0" step="500" id="f-min-tuition" name="min_tuition" value="{{ filters.min_tuition or '' }}" inputmode="numeric" placeholder="From" data-live-typing>
+        <label class="visually-hidden" for="f-max-tuition">Maximum annual tuition (EUR)</label>
+        <input class="input input-sm" type="number" min="0" step="500" id="f-max-tuition" name="max_tuition" value="{{ filters.max_tuition or '' }}" inputmode="numeric" placeholder="Up to" data-live-typing>
+      </div>
+      <p class="form-help">Only {{ noun }} with a verified tuition figure are included.</p>
+    </fieldset>
+  {% else %}
+    <p class="filters-note">{{ icon('info', 14) }} <span>A tuition filter appears once {{ 'programs have' if noun == 'programs' else 'there are' }} verified fee figures. Until then, check each official page.</span></p>
+  {% endif %}
+{% endmacro %}
+
+{% macro page_header(title, lead, crumbs, kicker=None) %}
+  <section class="page-header">
+    <div class="container">
+      {{ breadcrumb(crumbs) }}
+      {% if kicker %}<span class="page-kicker">{{ kicker }}</span>{% endif %}
+      <h1 class="page-title">{{ title }}</h1>
+      {% if lead %}<p class="page-lead">{{ lead }}</p>{% endif %}
+      {{ caller() if caller }}
+    </div>
+  </section>
+{% endmacro %}
+
+{# ---------- Discovery pages (with css/catalog.css and js/catalog.js) ----------
+   Regions marked data-live are replaced in place when a filter changes; the server renders all of them. #}
+{% macro discovery_header(title, lead, crumb, q, placeholder, label, stats) %}
+  <section class="disco-hero">
+    <svg class="disco-route" viewBox="0 0 720 320" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false"><path d="M20 300C150 110 300 60 430 132S620 190 700 24"/><circle cx="430" cy="132" r="5"/><circle cx="268" cy="104" r="4"/><circle cx="604" cy="152" r="4"/></svg>
+    <div class="container">
+      {{ breadcrumb([("Home", url_for('main.index')), (crumb, None)]) }}
+      <h1 class="disco-title">{{ title }}</h1>
+      <p class="disco-lead">{{ lead }}</p>
+      <div class="disco-search" role="search">
+        {{ icon('search', 20) }}
+        <label class="visually-hidden" for="f-q">{{ label }}</label>
+        <input class="input" type="search" id="f-q" name="q" value="{{ q }}" form="filter-form" placeholder="{{ placeholder }}" maxlength="100" autocomplete="off" data-live-typing data-live-value>
+        <button class="btn btn-accent" type="submit" form="filter-form">Search</button>
+      </div>
+      <ul class="disco-stats">{% for icon_name, number, text in stats %}<li>{{ icon(icon_name, 16) }} <span><b>{{ '{:,}'.format(number) }}</b> {{ text }}</span></li>{% endfor %}</ul>
+    </div>
+  </section>
+{% endmacro %}
+
+{% macro results_toolbar(page, endpoint, view, sorts, current_sort, noun, active_filters=0, default_sort='name') %}
+  <div class="results-toolbar">
+    <p class="results-count" role="status" tabindex="-1" data-total="{{ page.total }}" data-noun="{{ noun }}">
+      {% if page.total %}Showing {{ page.first }}–{{ page.last }} of {{ page.total }} {{ noun }}{% else %}No {{ noun }} found{% endif %}
+    </p>
+    <div class="results-controls">
+      <button class="btn btn-secondary btn-sm filters-open" id="filters-open" type="button" data-drawer-open aria-expanded="false" aria-controls="filter-form" aria-haspopup="dialog">{{ icon('sliders', 16) }} Filters{% if active_filters %} <span class="filter-group-on">{{ active_filters }}</span>{% endif %}</button>
+      <label class="visually-hidden" for="sort-select">Sort by</label>
+      <select class="input select input-sm" id="sort-select" name="sort" form="filter-form" data-autosubmit data-default="{{ default_sort }}">
+        {% for value, text in sorts.items() %}<option value="{{ value }}" {% if value == current_sort %}selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+      <div class="view-toggle" role="group" aria-label="Layout">
+        {% set args = request.args.to_dict() %}
+        {% set _ = args.pop('page', None) %}
+        {% set _ = args.update({'view': 'grid'}) %}
+        <a class="icon-btn{% if view == 'grid' %} is-active{% endif %}" id="view-grid" href="{{ url_for(endpoint, **args) }}" aria-label="Grid view" {% if view == 'grid' %}aria-current="true"{% endif %}>{{ icon('grid', 18) }}</a>
+        {% set _ = args.update({'view': 'list'}) %}
+        <a class="icon-btn{% if view == 'list' %} is-active{% endif %}" id="view-list" href="{{ url_for(endpoint, **args) }}" aria-label="List view" {% if view == 'list' %}aria-current="true"{% endif %}>{{ icon('list', 18) }}</a>
+      </div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro filter_chips(chips, clear_url) %}
+  {% if chips %}
+    <div class="filter-chips" role="group" aria-label="Active filters">
+      <ul class="filter-chip-list">
+        {% for label, text, url in chips %}
+          <li><a class="filter-chip" href="{{ url }}"><span>{{ label }}: {{ text }}</span> {{ icon('x', 13) }}<span class="visually-hidden"> Remove this filter</span></a></li>
+        {% endfor %}
+      </ul>
+      <a class="filter-clear" href="{{ clear_url }}">Clear all filters</a>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{# The filters: a sidebar on wide screens, a drawer on small ones, a plain form without JavaScript. #}
+{% macro filter_panel(endpoint, active_filters, view) %}
+  <aside class="filters is-drawer" aria-label="Filters" data-filter-drawer>
+    <form id="filter-form" class="filters-form" method="get" action="{{ url_for(endpoint) }}" data-autosubmit-form data-live-form>
+      <div class="filters-head"><h2 class="filters-title" id="filters-title">{{ icon('sliders', 18) }} Filters</h2>
+        <button class="icon-btn filters-close" type="button" data-drawer-close aria-label="Close filters">{{ icon('x', 20) }}</button></div>
+      <div class="filters-body" data-live="filters">
+        <input type="hidden" name="view" value="{{ view }}" data-default="grid">
+        {{ caller() }}
+      </div>
+      <div class="filters-actions" data-live="filter-actions">
+        <button class="btn btn-primary btn-sm filters-apply" type="submit" data-drawer-apply>Apply filters</button>
+        {% if active_filters %}<a class="btn btn-ghost btn-sm filters-reset" href="{{ url_for(endpoint, view=view if view != 'grid' else None) }}">Clear all</a>{% endif %}
+      </div>
+    </form>
+  </aside>
+{% endmacro %}

@@ -1,0 +1,38 @@
+<header class="topbar">
+  <button class="icon-btn topbar-menu" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation">{{ icon('menu', 20) }}</button>
+  <div class="topbar-spacer"></div>
+  {% include "partials/_theme_toggle.html" %}
+  {% if current_user.is_demo %}<span class="badge badge-warning" title="Seeded demo account">Demo account</span>{% endif %}
+  <div class="notif" data-notif>
+    <a class="icon-btn topbar-bell" href="{{ url_for('notifications.index') }}" data-notif-toggle
+       aria-haspopup="true" aria-expanded="false" aria-controls="notif-panel"
+       aria-label="Notifications{% if unread_notifications %}, {{ unread_notifications }} unread{% endif %}">
+      {{ icon('bell', 20) }}<span class="dot-count" data-notif-count {% if not unread_notifications %}hidden{% endif %}>{{ unread_notifications if unread_notifications < 10 else '9+' }}</span>
+    </a>
+    <div class="notif-panel" id="notif-panel" role="region" aria-label="Recent notifications" hidden>
+      <div class="notif-head">
+        <strong>Notifications</strong>
+        <button class="btn btn-ghost btn-sm" type="button" data-notif-read-all data-url="{{ url_for('notifications.mark_all_read') }}">Mark all read</button>
+      </div>
+      <ul class="notif-list" data-notif-list><li class="notif-empty">Loading…</li></ul>
+      <a class="notif-all" href="{{ url_for('notifications.index') }}">View all notifications</a>
+    </div>
+  </div>
+  <div class="dropdown" data-dropdown>
+    <button class="user-trigger" type="button" data-dropdown-trigger aria-haspopup="menu" aria-expanded="false" aria-label="Account menu: {{ current_user.full_name }}">
+      <span class="avatar" aria-hidden="true">{{ current_user.initials }}</span>
+      <span class="user-trigger-text"><span class="user-name">{{ current_user.full_name }}</span><span class="user-role">{{ current_user.role_label }}</span></span>
+      {{ icon('chevron-down', 16) }}
+    </button>
+    <div class="dropdown-menu" role="menu" hidden>
+      <div class="dropdown-header"><strong>{{ current_user.full_name }}</strong><span>{{ current_user.email }}</span></div>
+      <a role="menuitem" class="dropdown-item" href="{{ url_for('main.index') }}">{{ icon('home', 16) }} Public site</a>
+      {% if has_endpoint(current_user.role ~ '.profile') %}<a role="menuitem" class="dropdown-item" href="{{ url_for(current_user.role ~ '.profile') }}">{{ icon('user', 16) }} Profile</a>{% endif %}
+      <a role="menuitem" class="dropdown-item" href="{{ url_for('account.settings') }}">{{ icon('settings', 16) }} Account settings</a>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button role="menuitem" class="dropdown-item" type="submit">{{ icon('logout', 16) }} Sign out</button>
+      </form>
+    </div>
+  </div>
+</header>

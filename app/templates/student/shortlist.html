@@ -1,0 +1,84 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/catalog.html" import save_button, uni_logo with context %}
+{% from "macros/ui.html" import empty_state, badge %}
+{% block title %}Shortlist{% endblock %}
+{% block page_title %}Shortlist{% endblock %}
+{% block page_subtitle %}Everything you have saved, in one place.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.deadlines') }}">{{ icon('clock', 16) }} Deadlines</a><a class="btn btn-secondary" href="{{ url_for('student.deadline_timelines') }}">{{ icon('map', 16) }} Plan my preparation</a>{% endblock %}
+{% block content %}
+<nav class="tabs" aria-label="Shortlist sections">
+  {% for key, label in tabs.items() %}
+    <a class="tab{% if key == tab %} is-active{% endif %}" href="{{ url_for('student.shortlist', tab=key) }}" {% if key == tab %}aria-current="page"{% endif %}>
+      {{ label }} <span class="tab-count">{{ counts[key] }}</span>
+    </a>
+  {% endfor %}
+</nav>
+
+{% if not items %}
+  {% set browse = {'program': 'student.programs', 'university': 'student.universities', 'scholarship': 'student.scholarships'}[tab] %}
+  <div class="dashboard-card">{{ empty_state('Nothing saved here yet', 'Use the bookmark button on any ' ~ {'program': 'program', 'university': 'university', 'scholarship': 'scholarship'}[tab] ~ ' to save it.', 'bookmark', 'Browse ' ~ tabs[tab]|lower, url_for(browse)) }}</div>
+{% else %}
+  {% if tab in ('program', 'university') %}
+  <form method="get" action="{{ url_for('student.compare') }}" id="compare-form" data-compare-form data-max="{{ max_compare }}">
+    <input type="hidden" name="type" value="{{ tab }}">
+  </form>
+  <div class="compare-bar" data-compare-bar>
+    <span>{{ icon('columns', 16) }} Select up to {{ max_compare }} to compare side by side. <span class="text-muted" data-compare-count>0 selected</span></span>
+    <button class="btn btn-primary btn-sm" type="submit" form="compare-form" data-compare-submit>Compare selected</button>
+  </div>
+  {% endif %}
+
+  <div class="dashboard-card shortlist-card">
+    <ul class="shortlist">
+      {% for item in items %}{% set t = item.target %}
+        <li class="shortlist-row" data-shortlist-row>
+          {% if tab in ('program', 'university') %}
+            <label class="compare-check"><input type="checkbox" name="ids" value="{{ t.id }}" form="compare-form" data-compare-check><span class="visually-hidden">Compare {{ t.name }}</span></label>
+          {% endif %}
+          {% if tab == 'program' %}
+            <div class="shortlist-main">
+              <a class="list-title" href="{{ url_for('programs.detail', program_id=t.id) }}">{{ t.name }}</a>
+              <span class="list-meta">{{ t.degree_level }} · {{ t.university.name }} · {{ t.university.country.name }}</span>
+              <span class="shortlist-facts">{{ t.duration_label or '—' }} · {{ t.language or '—' }} · Intake: {{ t.intake or '—' }}</span>
+            </div>
+            <div class="shortlist-actions">
+              {% if t.id in applied %}
+                {{ badge('Tracking', 'success') }}
+              {% else %}
+                <form method="post" action="{{ url_for('student.application_create') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="program_id" value="{{ t.id }}">
+                  <button class="btn btn-secondary btn-sm" type="submit">{{ icon('plus', 14) }} Track application</button>
+                </form>
+              {% endif %}
+          {% elif tab == 'university' %}
+            {{ uni_logo(t) }}
+            <div class="shortlist-main">
+              <a class="list-title" href="{{ url_for('universities.detail', university_id=t.id) }}">{{ t.name }}</a>
+              <span class="list-meta">{{ t.city }}, {{ t.country.name }} · {{ t.programs|length }} programs listed</span>
+            </div>
+            <div class="shortlist-actions">
+          {% else %}
+            <span class="entity-icon" aria-hidden="true">{{ icon('award', 18) }}</span>
+            <div class="shortlist-main">
+              <a class="list-title" href="{{ url_for('scholarships.detail', scholarship_id=t.id) }}">{{ t.name }}</a>
+              <span class="list-meta">{{ t.provider or '' }} · {{ t.country.name if t.country else 'Multiple countries' }}</span>
+            </div>
+            <div class="shortlist-actions">
+              {{ badge(t.status_label, t.status_tone) }}
+          {% endif %}
+              <form method="post" action="{{ url_for('student.shortlist_toggle') }}" data-save-form data-remove-on-unsave data-confirm="Remove {{ t.name }} from your shortlist?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="type" value="{{ tab }}"><input type="hidden" name="id" value="{{ t.id }}">
+                <input type="hidden" name="next" value="{{ url_for('student.shortlist', tab=tab) }}">
+                <button class="btn btn-ghost btn-sm" type="submit" aria-label="Remove {{ t.name }} from shortlist">Remove</button>
+              </form>
+            </div>
+          <span class="shortlist-date">Saved {{ item.created_at|time_ago }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student.js') }}" defer></script>{% endblock %}

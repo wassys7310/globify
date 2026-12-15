@@ -1,0 +1,63 @@
+{% extends "student/deadlines/_base.html" %}
+{% import "macros/deadlines.html" as dl with context %}
+{% from "macros/ui.html" import empty_state %}
+{% block title %}Deadline calendar{% endblock %}
+{% block page_title %}Calendar{% endblock %}
+{% block page_subtitle %}Every date of your plan by month or week.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for('student.deadline_reminder_new') }}">{{ icon('plus', 16) }} Add reminder</a>{% endblock %}
+{% block content %}
+{% set here = {'view': cal.view, 'date': cal.day.isoformat()} %}
+{{ dl.subnav('student.deadline_calendar') }}
+<div class="dl-layout">
+  <div class="dl-col">
+  {{ dl.scope_links('student.deadline_calendar', scopes, scope, here) }}
+  {{ dl.filters('student.deadline_calendar', scope, choices, chosen, here) }}
+  <section class="dashboard-card" aria-labelledby="cal-title">
+    <div class="cal-head">
+      <div class="cal-nav">
+        {% if cal.previous %}<a class="icon-btn" href="{{ url_for('student.deadline_calendar', view=cal.view, date=cal.previous.isoformat(), **keep) }}" aria-label="Previous {{ cal.view }}" title="Previous {{ cal.view }}">{{ icon('chevron-left', 18) }}</a>{% endif %}
+        <h2 class="card-title" id="cal-title">{{ cal.label }}</h2>
+        {% if cal.next %}<a class="icon-btn" href="{{ url_for('student.deadline_calendar', view=cal.view, date=cal.next.isoformat(), **keep) }}" aria-label="Next {{ cal.view }}" title="Next {{ cal.view }}">{{ icon('chevron-right', 18) }}</a>{% endif %}
+      </div>
+      <div class="cal-tools">
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('student.deadline_calendar', view=cal.view, **keep) }}">Today</a>
+        <div class="segmented" role="group" aria-label="Calendar view">{% for key, label in views.items() %}<a class="segment{% if key == cal.view %} is-active{% endif %}" href="{{ url_for('student.deadline_calendar', view=key, date=cal.day.isoformat(), **keep) }}" {% if key == cal.view %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
+      </div>
+    </div>
+    <table class="cal cal-{{ cal.view }}">
+      <caption class="visually-hidden">Dates for {{ cal.label }}</caption>
+      <thead><tr>{% for short, long in [('Mon', 'Monday'), ('Tue', 'Tuesday'), ('Wed', 'Wednesday'), ('Thu', 'Thursday'), ('Fri', 'Friday'), ('Sat', 'Saturday'), ('Sun', 'Sunday')] %}<th scope="col"><abbr title="{{ long }}">{{ short }}</abbr></th>{% endfor %}</tr></thead>
+      <tbody>
+        {% set show = 3 if cal.view == 'month' else 50 %}
+        {% for week in cal.weeks %}<tr>
+          {% for d in week %}
+            {% set rows = d['items'] %}
+            <td class="{{ '' if d.in_period else 'is-outside' }}{{ ' is-today' if d.is_today }}">
+              <span class="cal-day"><span class="visually-hidden">{{ 'Today, ' if d.is_today }}{{ d.date|date }}</span><span aria-hidden="true">{{ d.date.day }}</span></span>
+              {% for item in rows[:show] %}<a class="cal-chip dl-{{ item.category }}{{ ' is-done' if item.status == 'completed' }}" href="{{ item.url }}" title="{{ item.category_label }}: {{ item.title }}{{ ', ' ~ item.target_name if item.target_name }}">{{ icon(item.icon, 12) }}<span>{{ item.target_name if item.is_official and item.target_name else item.title }}</span></a>{% endfor %}
+              {% if rows|length > show %}<a class="cal-more" href="{{ url_for('student.deadline_calendar', view='week', date=d.date.isoformat(), **keep) }}">+{{ rows|length - show }}<span> more</span></a>{% endif %}
+            </td>
+          {% endfor %}
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+    {% if choices.type %}<ul class="cal-legend" aria-label="Colour key">
+      {% for value, label in choices.type %}<li><span class="dl-cat dl-{{ value }}">{{ icon(categories[value][1], 13) }} {{ label }}</span></li>{% endfor %}
+    </ul>{% endif %}
+  </section>
+  <section class="dashboard-card" aria-labelledby="period-title">
+    {% set rows = cal['items'] %}
+    <h2 class="card-title" id="period-title">In this {{ cal.view }} <span class="tag-count">{{ rows|length }}</span></h2>
+    {% if rows %}<ul class="dl-list">{% for item in rows %}{{ dl.row(item) }}{% endfor %}</ul>
+    {% else %}<p class="card-text">No dates {{ 'match these filters' if chosen.values()|select|list else 'recorded' }} in this {{ cal.view }}.</p>{% endif %}
+  </section>
+  </div>
+  <aside class="dl-aside" aria-labelledby="next-title">
+    <section class="dashboard-card">
+      <h2 class="card-title" id="next-title">Upcoming</h2>
+      {% if upcoming %}<ul class="dl-short">{% for item in upcoming %}<li>{{ dl.category(item) }}<a href="{{ item.url }}">{{ item.title }}</a>{% if item.target_name %}<span class="list-meta">{{ item.target_name }}</span>{% endif %}<span class="dl-short-date">{{ item.date|date }} · {{ item.when }}</span></li>{% endfor %}</ul>
+      {% else %}{{ empty_state('Nothing coming up', None, 'calendar') }}{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

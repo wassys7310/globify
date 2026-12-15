@@ -1,0 +1,38 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/forms.html" import render_field, render_password %}
+{% block title %}Account settings{% endblock %}
+{% block page_title %}Account settings{% endblock %}
+{% block page_subtitle %}Your sign-in details and security.{% endblock %}
+{% block content %}
+<div class="settings-grid">
+  <section class="dashboard-card" aria-labelledby="details-title">
+    <h2 class="card-title" id="details-title">Details</h2>
+    <form class="form" method="post" action="{{ url_for('account.settings') }}" data-validate novalidate>
+      {{ details.hidden_tag() }}
+      {{ render_field(details.full_name, autocomplete="name") }}
+      {{ render_field(details.email, autocomplete="email") }}
+      {{ render_password(details.current_password, autocomplete="current-password") }}
+      <p class="form-help">Only needed if you change your email address.</p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save details</button></div>
+    </form>
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="security-title">
+    <h2 class="card-title" id="security-title">Security</h2>
+    <dl class="key-facts">
+      <div><dt>Role</dt><dd>{{ current_user.role|capitalize }}</dd></div>
+      <div><dt>Member since</dt><dd>{{ current_user.created_at|date }}</dd></div>
+      <div><dt>Last sign-in</dt><dd>{% if current_user.last_login_at %}{{ current_user.last_login_at|time_ago }}{% else %}—{% endif %}</dd></div>
+    </dl>
+    <div class="security-actions">
+      <a class="btn btn-secondary" href="{{ url_for('account.password') }}">{{ icon('shield', 16) }} Change password</a>
+      <form method="post" action="{{ url_for('account.sign_out_everywhere') }}"
+            data-confirm="Sign out on every other device and browser? You'll stay signed in here." data-confirm-title="Sign out other devices?" data-confirm-label="Sign out others">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost" type="submit">{{ icon('logout', 16) }} Sign out other devices</button>
+      </form>
+    </div>
+    <p class="form-help">Changing your password also signs you out on other devices.</p>
+  </section>
+</div>
+{% endblock %}

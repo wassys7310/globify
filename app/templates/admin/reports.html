@@ -1,0 +1,25 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% block title %}Reports{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('admin.dashboard')), ('Reports', None)]) }}{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block page_subtitle %}CSV downloads straight from the database. Every download is recorded in the activity log.{% endblock %}
+{% block content %}
+<div class="report-grid">
+  {% for key, title, text, icon_name in reports %}
+    <section class="dashboard-card report-card" aria-labelledby="rp-{{ key }}">
+      <span class="hub-tile-icon" aria-hidden="true">{{ icon(icon_name, 18) }}</span>
+      <h2 class="card-title" id="rp-{{ key }}">{{ title }}</h2>
+      <p class="card-text text-sm">{{ text }}</p>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.report_download', key=key) }}">{{ icon('download', 14) }} Download CSV<span class="visually-hidden">: {{ title }}</span></a>
+    </section>
+  {% endfor %}
+</div>
+<section class="dashboard-card" aria-labelledby="rx-title">
+  <h2 class="card-title" id="rx-title">Recent downloads</h2>
+  {% if exports %}
+    <ul class="list">{% for l in exports %}<li class="list-row"><span class="list-icon">{{ icon('download', 14) }}</span><span class="list-body"><span class="list-title">{{ l.note }}</span><span class="list-meta">{{ l.user.full_name if l.user else 'System' }} · {{ l.created_at|time_ago }}</span></span></li>{% endfor %}</ul>
+  {% else %}<p class="card-text text-muted">No reports downloaded yet.</p>{% endif %}
+  <p class="card-footnote">{{ icon('shield', 13) }} Exports contain personal data. Store them securely and delete them when you no longer need them.</p>
+</section>
+{% endblock %}

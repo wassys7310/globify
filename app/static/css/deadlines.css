@@ -1,0 +1,149 @@
+/* ==========================================================================
+   Deadline Center: overview, calendar, timeline, reminders
+   ========================================================================== */
+/* One colour per category. Every use also has an icon and a text label. */
+.dl-university { --cat: #0b1f44; --cat-soft: #e8ecf4; }
+.dl-program { --cat: #1d4ed8; --cat-soft: #eff6ff; }
+.dl-scholarship { --cat: #0b6b79; --cat-soft: #e3f6f8; }
+.dl-intake { --cat: #6d28d9; --cat-soft: #f3edfd; }
+.dl-document { --cat: #8a5a0b; --cat-soft: #fcf3e2; }
+.dl-visa { --cat: #9d174d; --cat-soft: #fcebf3; }
+.dl-arrival { --cat: #7c3a0a; --cat-soft: #fdf0e6; }
+.dl-target { --cat: #1b7a52; --cat-soft: #e7f5ee; }
+.dl-personal { --cat: #475569; --cat-soft: #eef2f6; }
+.dl-cat { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: .75rem; font-weight: 600; color: var(--cat); background: var(--cat-soft); white-space: nowrap; }
+
+.dl-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.dl-layout > .dl-col:only-child { grid-column: 1 / -1; }
+.dl-col, .dl-aside { min-width: 0; }
+.dl-scope { margin-bottom: 16px; }
+.dl-scope a { white-space: nowrap; }
+.dl-col .tag-count, .dl-two .tag-count, .dashboard-card > .card-title > .tag-count { display: inline-block; margin-left: 4px; padding: 0 8px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface-muted); color: var(--muted); font-size: .75rem; font-weight: 500; line-height: 1.5; }
+.dl-aside .card-text + .btn { margin-top: 12px; }
+.dl-heading { font-size: 1.125rem; margin: 24px 0 12px; }
+
+/* Filters (native <details>, works without JavaScript) */
+.dl-filters { padding: 0; }
+.dl-filters summary { display: flex; align-items: center; gap: 8px; padding: 14px 20px; cursor: pointer; font-weight: 600; font-size: .9375rem; color: var(--primary); }
+.dl-filters summary:focus-visible, .dl-group summary:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius); }
+.dl-filters form { padding: 4px 20px 20px; }
+.dl-filter-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 16px; }
+.dl-group summary { cursor: pointer; }
+.dl-group summary .card-title { display: inline; }
+
+/* Lists */
+.dl-list, .dl-short, .dl-missing, .dl-steps { list-style: none; margin: 0; padding: 0; }
+.dl-list { margin-top: 12px; }
+.dl-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.dl-row:last-child { padding-bottom: 0; }
+.dl-date { display: grid; justify-items: center; align-content: center; width: 52px; height: 58px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-muted); font-size: .6875rem; line-height: 1.25; color: var(--muted); }
+.dl-date strong { font-size: 1.125rem; line-height: 1.15; color: var(--primary); font-variant-numeric: tabular-nums; }
+.dl-main { display: grid; gap: 3px; min-width: 0; }
+.dl-title { font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
+.dl-context { display: block; font-size: .8125rem; color: var(--muted); overflow-wrap: anywhere; }
+.dl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .8125rem; color: var(--muted); }
+.dl-nature { display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; font-weight: 600; color: var(--muted); }
+.dl-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.dl-side .badge { white-space: nowrap; }
+.dl-actions { display: inline-flex; align-items: center; gap: 4px; }
+.dl-actions form { margin: 0; }
+.dl-row.is-done .dl-title { color: var(--muted); text-decoration: line-through; }
+.dl-row.is-done .check-btn { background: var(--success); border-color: var(--success); color: #fff; }
+
+.dl-short { display: grid; gap: 12px; margin-top: 12px; }
+.dl-short li { display: grid; gap: 1px; justify-items: start; font-size: .9rem; }
+.dl-short a { font-weight: 600; color: var(--primary); overflow-wrap: anywhere; }
+.dl-short-date { font-size: .8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dl-missing { display: grid; gap: 12px; margin-top: 12px; }
+.dl-missing li { display: grid; gap: 1px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.dl-missing li:last-child { border-bottom: 0; padding-bottom: 0; }
+.dl-missing-links { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8125rem; }
+.dl-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.dl-log { margin-top: 12px; }
+.dl-log li { display: block; }
+.dl-aside .card-subtitle { font-size: .9063rem; font-weight: 650; color: var(--primary); margin: 14px 0 6px; }
+.dl-aside .plain-list { gap: 8px; font-size: .875rem; }
+.dl-aside .plain-list li { display: block; }
+
+/* Detail */
+.dl-hero { display: flex; gap: 16px; align-items: center; }
+.dl-hero .dl-meta { margin-top: 6px; }
+.dl-note { display: flex; gap: 10px; margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-muted); font-size: .875rem; }
+.dl-note .icon { margin-top: 3px; color: var(--secondary); }
+.dl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px 24px; margin: 20px 0 0; }
+.dl-facts dt { font-size: .8125rem; color: var(--muted); }
+.dl-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.dl-col .card-subtitle { margin: 20px 0 4px; font-size: .9375rem; }
+.dl-text { white-space: pre-line; overflow-wrap: anywhere; }
+.dl-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.dl-buttons form { margin: 0; }
+
+/* Timeline */
+.dl-steps { margin: 20px 0; }
+.dl-step { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 14px; padding-bottom: 20px; }
+.dl-step::before { content: ""; position: absolute; left: 11px; top: 26px; bottom: 2px; width: 2px; background: var(--border); }
+.dl-step:last-child::before { display: none; }
+.dl-step input { width: 20px; height: 20px; margin: 2px; accent-color: var(--secondary); }
+.dl-step label { font-weight: 600; color: var(--primary); cursor: pointer; }
+.dl-step p { font-size: .875rem; color: var(--muted); }
+.dl-step-mark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--secondary-soft); color: var(--secondary); }
+.dl-step.is-deadline .dl-step-mark { background: var(--primary); color: #fff; }
+.dl-step.is-done .dl-step-mark { background: var(--success); color: #fff; }
+
+/* Calendar */
+.cal-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+.cal-nav, .cal-tools { display: flex; align-items: center; gap: 8px; }
+.cal-nav .card-title { min-width: 9.5em; text-align: center; }
+.cal { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.cal th { padding: 6px 4px; font-size: .75rem; font-weight: 600; color: var(--muted); text-align: left; }
+.cal abbr { text-decoration: none; }
+.cal td { height: 104px; padding: 6px; border: 1px solid var(--border); vertical-align: top; }
+.cal-week td { height: 220px; }
+.cal td.is-outside { background: var(--surface-muted); }
+.cal td.is-outside .cal-day { color: var(--subtle); }
+.cal-day { display: inline-grid; place-items: center; min-width: 24px; height: 24px; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal td.is-today .cal-day { border-radius: 99px; background: var(--secondary); color: #fff; }
+.cal-chip { display: flex; align-items: center; gap: 4px; margin-top: 3px; padding: 3px 6px; border-radius: 4px; border-left: 3px solid var(--cat); background: var(--cat-soft); color: var(--cat); font-size: .75rem; font-weight: 600; line-height: 1.3; }
+.cal-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-week .cal-chip { align-items: flex-start; }
+.cal-week .cal-chip span { white-space: normal; overflow-wrap: anywhere; }
+.cal-chip.is-done span { text-decoration: line-through; }
+.cal-more { display: block; margin-top: 3px; font-size: .75rem; font-weight: 600; }
+.cal-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+@media (max-width: 1180px) {
+  .dl-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .dl-two { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .dl-row { grid-template-columns: 52px minmax(0, 1fr); align-items: start; }
+  .dl-side { grid-column: 2; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .dl-step { grid-template-columns: 24px minmax(0, 1fr); }
+  .dl-step .dl-side { grid-column: 2; }
+  .dl-filter-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Narrow days: chips become icons, and the list under the calendar has the details. */
+  .cal td { height: 64px; padding: 3px; }
+  .cal-week td { height: 110px; }
+  .cal th { text-align: center; padding: 6px 0; }
+  .cal-day { display: grid; width: 24px; margin: 0 auto; }
+  .dl-scope a { flex: none; }
+  .cal-chip { justify-content: center; padding: 3px 0; border-left: 0; }
+  .cal-chip span, .cal-more span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cal-more { text-align: center; }
+  .cal-head, .cal-nav { justify-content: space-between; width: 100%; }
+  .cal-tools { width: 100%; justify-content: space-between; }
+  .cal-tools .segmented a { flex: none; }
+}
+@media (max-width: 560px) {
+  .dl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (forced-colors: active) {
+  .cal-chip { border: 1px solid; }
+}
+
+/* Admin list: short cells stay on one line; the table scrolls sideways when space runs out */
+.dl-table td:not(.cell-main), .dl-table .badge { white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.dl-table .cell-main { min-width: 200px; }
+.dl-table .cell-actions form { display: inline-block; }

@@ -1,0 +1,273 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb, local_time %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/applications.html" import application_row, deadline_chip with context %}
+{% from "macros/expert.html" import doc_row, request_actions with context %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([("My students", url_for('expert.students')), (student.full_name, None)]) }}{% endblock %}
+{% block page_title %}{{ student.full_name }}{% endblock %}
+{% block page_subtitle %}{{ profile.current_education or 'Education not set' }}{% if profile.field_of_study %} · {{ profile.field_of_study }}{% endif %}{% if profile.country %} · lives in {{ profile.country }}{% endif %}{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-secondary" href="{{ url_for('expert.messages', **{'with': student.id}) }}">{{ icon('message', 16) }} Message</a>
+  <a class="btn btn-primary" href="{{ url_for('expert.student_detail', student_id=student.id, tab='tasks') }}#new-task">{{ icon('plus', 16) }} Add task</a>
+{% endblock %}
+{% block content %}
+<nav class="tabs" aria-label="Student sections">
+  {% for key, label in tabs.items() %}
+    <a class="tab{% if key == tab %} is-active{% endif %}" href="{{ url_for('expert.student_detail', student_id=student.id, tab=key) }}" {% if key == tab %}aria-current="page"{% endif %}>
+      {{ label }}{% if counts.get(key) %} <span class="tab-count">{{ counts[key] }}</span>{% endif %}
+    </a>
+  {% endfor %}
+</nav>
+{% set here = url_for('expert.student_detail', student_id=student.id, tab=tab) %}
+
+{% if tab == 'overview' %}
+  <div class="mini-stats" role="list" aria-label="{{ student.first_name }} at a glance">
+    <a role="listitem" class="mini-stat" href="{{ url_for('expert.student_detail', student_id=student.id, tab='applications') }}"><span class="mini-stat-value">{{ overview.open_apps }}</span><span class="mini-stat-label">Open applications</span></a>
+    <a role="listitem" class="mini-stat{% if overview.pending %} is-warning{% endif %}" href="{{ url_for('expert.student_detail', student_id=student.id, tab='documents') }}"><span class="mini-stat-value">{{ overview.pending }}</span><span class="mini-stat-label">Documents to review</span></a>
+    <a role="listitem" class="mini-stat{% if overview.missing %} is-warning{% endif %}" href="{{ url_for('expert.student_detail', student_id=student.id, tab='documents') }}"><span class="mini-stat-value">{{ overview.missing }}</span><span class="mini-stat-label">Core documents missing</span></a>
+    <a role="listitem" class="mini-stat" href="{{ url_for('expert.student_detail', student_id=student.id, tab='tasks') }}"><span class="mini-stat-value">{{ overview.open_tasks }}</span><span class="mini-stat-label">Open tasks</span></a>
+    <a role="listitem" class="mini-stat" href="{{ url_for('expert.student_detail', student_id=student.id, tab='deadlines') }}"><span class="mini-stat-value">{% if overview.next_deadline %}{{ overview.next_deadline.date.strftime('%d %b') }}{% else %}—{% endif %}</span><span class="mini-stat-label">Next deadline</span></a>
+  </div>
+  <div class="dashboard-grid">
+    <section class="dashboard-card" aria-labelledby="pc">
+      <div class="card-head"><h2 id="pc" class="card-title">Profile</h2><span class="text-sm text-muted">{{ profile.completion_percentage() }}%</span></div>
+      {{ progress_bar(profile.completion_percentage(), 'Profile completion') }}
+      <ul class="section-mini">
+        {% for s in profile.section_status() %}<li class="{{ 'is-complete' if s.complete else '' }}">{{ icon('check' if s.complete else 'clock', 13) }} {{ s.label }}</li>{% endfor %}
+      </ul>
+    </section>
+    <section class="dashboard-card" aria-labelledby="rm">
+      <div class="card-head"><h2 id="rm" class="card-title">Roadmap</h2><span class="text-sm text-muted">{{ roadmap_percent }}%</span></div>
+      {{ progress_bar(roadmap_percent, 'Roadmap progress') }}
+      <p class="card-text">Steps the student has ticked off themselves.</p>
+    </section>
+    <section class="dashboard-card" aria-labelledby="ct">
+      <h2 id="ct" class="card-title">Contact</h2>
+      <dl class="key-facts">
+        <div><dt>Email</dt><dd><a href="mailto:{{ student.email }}">{{ student.email }}</a></dd></div>
+        <div><dt>Phone</dt><dd>{{ profile.phone or '—' }}</dd></div>
+        <div><dt>Nationality</dt><dd>{{ profile.nationality or '—' }}</dd></div>
+        <div><dt>Joined</dt><dd>{{ student.created_at|date }}</dd></div>
+      </dl>
+    </section>
+  </div>
+  <div class="profile-sections">
+    <section class="dashboard-card"><h2 class="card-title">Academic background</h2>
+      <dl class="detail-grid">
+        <div><dt>Institution</dt><dd>{{ profile.institution or '—' }}</dd></div>
+        <div><dt>Graduation year</dt><dd>{{ profile.graduation_year or '—' }}</dd></div>
+        <div><dt>GPA</dt><dd>{{ profile.gpa_display or '—' }}</dd></div>
+        <div><dt>English test</dt><dd>{% if profile.english_test %}{{ profile.english_test }}{% if profile.english_score %} · {{ profile.english_score }}{% endif %}{% else %}—{% endif %}</dd></div>
+        <div><dt>Work experience</dt><dd>{{ ('%g years' % profile.work_experience_years) if profile.work_experience_years is not none else '—' }}</dd></div>
+        <div class="span-all"><dt>Highlights</dt><dd>{{ profile.academic_notes or '—' }}</dd></div>
+      </dl>
+    </section>
+    <section class="dashboard-card"><h2 class="card-title">Goals and preferences</h2>
+      <dl class="detail-grid">
+        <div><dt>Degree</dt><dd>{{ profile.preferred_degree or '—' }}</dd></div>
+        <div><dt>Intake</dt><dd>{{ profile.preferred_intake or '—' }}</dd></div>
+        <div><dt>Countries</dt><dd>{{ profile.preferred_country_list|join(', ') or '—' }}</dd></div>
+        <div><dt>Fields</dt><dd>{{ profile.preferred_field_list|join(', ') or '—' }}</dd></div>
+        <div><dt>Yearly budget</dt><dd>{{ profile.budget_annual|money(profile.budget_currency or 'EUR') if profile.budget_annual is not none else '—' }}</dd></div>
+        <div class="span-all"><dt>Career goals</dt><dd>{{ profile.career_goals or '—' }}</dd></div>
+      </dl>
+    </section>
+  </div>
+
+{% elif tab == 'applications' %}
+  <section class="dashboard-card">
+    {% if apps %}
+      <ul class="app-list">
+        {% for a in apps %}
+          <li class="app-row">
+            <span class="uni-logo" aria-hidden="true">{{ a.program.university.logo_initials }}</span>
+            <div class="app-main">
+              <a class="list-title" href="{{ url_for('programs.detail', program_id=a.program.id) }}">{{ a.program.name }}</a>
+              <span class="list-meta">{{ a.program.university.name }} · {{ a.program.university.country.name }}{% if a.submitted_on %} · submitted {{ a.submitted_on|date }}{% endif %}</span>
+              <div class="app-progress">{{ progress_bar(a.progress_percent, 'Progress', 'sm') }}<span class="text-sm text-muted">{{ a.progress_percent }}%</span></div>
+              {% if a.notes %}<p class="attn-note">Student's notes: {{ a.notes }}</p>{% endif %}
+            </div>
+            <div class="app-side">{{ badge(a.status_label, a.status_tone) }}{{ deadline_chip(a, today) }}</div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="card-footnote">Students manage their own application status. Use tasks or messages to suggest next steps.</p>
+    {% else %}
+      {{ empty_state('No applications tracked yet.', None, 'clipboard') }}
+    {% endif %}
+  </section>
+
+{% elif tab == 'shortlist' %}
+  <section class="dashboard-card">
+    {% if shortlist %}
+      <ul class="list">
+        {% for item in shortlist %}{% set t = item.target %}
+          <li class="list-row"><span class="list-icon">{{ icon({'university': 'university', 'program': 'book', 'scholarship': 'award'}[item.item_type], 16) }}</span>
+            <span class="list-body">
+              {% if item.university %}<a class="list-title" href="{{ url_for('universities.detail', university_id=item.university.id) }}">{{ item.university.name }}</a><span class="list-meta">University · {{ item.university.city or '' }}{{ ', ' if item.university.city }}{{ item.university.country.name }}</span>
+              {% elif item.program %}<a class="list-title" href="{{ url_for('programs.detail', program_id=item.program.id) }}">{{ item.program.name }}</a><span class="list-meta">Program · {{ item.program.degree_level }} · {{ item.program.university.name }}</span>
+              {% elif item.scholarship %}<a class="list-title" href="{{ url_for('scholarships.detail', scholarship_id=item.scholarship.id) }}">{{ item.scholarship.name }}</a><span class="list-meta">Scholarship · {{ item.scholarship.provider or 'Provider not specified' }}</span>{% endif %}
+            </span>
+            <span class="list-aside text-sm text-muted">saved {{ item.created_at|time_ago }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="card-footnote">The student's own saved list. Catalogue records may be unverified: check the official page before advising.</p>
+    {% else %}{{ empty_state('Nothing shortlisted yet.', 'Universities, programs and scholarships the student saves appear here.', 'bookmark') }}{% endif %}
+  </section>
+
+{% elif tab == 'deadlines' %}
+  <section class="dashboard-card">
+    {% if deadlines %}
+      <ul class="list">
+        {% for d in deadlines %}{% set days = (d.date - today).days %}
+          <li class="list-row"><span class="date-tile" aria-hidden="true"><strong>{{ d.date.strftime('%d') }}</strong>{{ d.date.strftime('%b') }}</span>
+            <span class="list-body"><span class="list-title">{{ d.title }}</span><span class="list-meta">{{ d.kind }} · {{ d.date|date }}</span></span>
+            {{ badge('Verified', 'success') if d.verified else badge("Student's target", 'info') }}
+            <span class="list-aside">{{ 'today' if days == 0 else ('in ' ~ days ~ ' day' ~ ('' if days == 1 else 's')) }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}{{ empty_state('No upcoming deadlines.', 'Target dates on open applications, and verified official program deadlines, appear here. Unverified catalogue dates are never listed as deadlines.', 'clock') }}{% endif %}
+  </section>
+  {% set dated = tasks|selectattr('due_date')|rejectattr('is_done')|list %}
+  {% if dated %}
+  <section class="dashboard-card" aria-labelledby="td">
+    <h2 class="card-title" id="td">Task due dates</h2>
+    <ul class="list">{% for t in dated %}<li class="list-row"><span class="list-icon">{{ icon('check-square', 14) }}</span><span class="list-body"><span class="list-title">{{ t.title }}</span><span class="list-meta">due {{ t.due_date|date }}</span></span>{% if t.is_overdue %}{{ badge('Overdue', 'danger') }}{% endif %}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+{% elif tab == 'messages' %}
+  <section class="dashboard-card">
+    <div class="card-head"><h2 class="card-title">Conversation with {{ student.first_name }}</h2><a class="btn btn-secondary btn-sm" href="{{ url_for('expert.messages', **{'with': student.id}) }}">{{ icon('message', 14) }} Open in Messages</a></div>
+    {% if messages %}
+      <ol class="msg-history">
+        {% for m in messages|reverse %}
+          <li class="msg-item{% if m.sender_id == current_user.id %} is-mine{% endif %}">
+            <span class="msg-who">{{ 'You' if m.sender_id == current_user.id else student.first_name }} · <time datetime="{{ m.created_at|iso_utc }}">{{ m.created_at|time_ago }}</time></span>
+            <p class="msg-text">{{ m.body|nl2br }}</p>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="card-footnote">The latest {{ messages|length }} message{{ '' if messages|length == 1 else 's' }} between you and {{ student.first_name }}.</p>
+    {% else %}{{ empty_state('No messages yet.', None, 'message', 'Start a conversation', url_for('expert.messages', **{'with': student.id})) }}{% endif %}
+  </section>
+
+{% elif tab == 'documents' %}
+  <section class="dashboard-card" aria-labelledby="core-docs">
+    <h2 class="card-title" id="core-docs">Core documents</h2>
+    <ul class="doc-checklist">
+      {% for c in checklist %}<li class="doc-check doc-check-{{ c.state }}">{{ icon('check' if c.state == 'verified' else ('alert' if c.state == 'rejected' else ('clock' if c.state == 'pending_review' else 'file')), 14) }}<span>{{ c.label }}</span>{{ badge(c.state_label, c.tone) }}</li>{% endfor %}
+    </ul>
+    {% set missing = checklist|selectattr('state', 'equalto', 'missing')|list %}
+    {% if missing %}<p class="card-footnote">Missing: {{ missing|map(attribute='label')|join(', ') }}. You can <a href="{{ url_for('expert.student_detail', student_id=student.id, tab='tasks') }}#new-task">add a task</a> asking for them.</p>{% endif %}
+  </section>
+  <section class="dashboard-card">
+    {% if docs %}<ul class="doc-list">{% for d in docs %}{{ doc_row(d, here) }}{% endfor %}</ul>
+    {% else %}{{ empty_state('No documents uploaded yet.', None, 'folder') }}{% endif %}
+  </section>
+
+{% elif tab == 'tasks' %}
+  <section class="dashboard-card">
+    {% if tasks %}
+      <ul class="task-list">
+        {% for t in tasks %}
+          <li class="task-row{% if t.is_done %} is-done{% endif %}{% if t.is_overdue %} is-overdue{% endif %}">
+            <form method="post" action="{{ url_for('expert.task_status', task_id=t.id) }}" class="task-check">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="status" value="{{ 'todo' if t.is_done else 'done' }}"><input type="hidden" name="next" value="{{ here }}">
+              <button class="check-btn" type="submit" aria-pressed="{{ 'true' if t.is_done else 'false' }}" aria-label="{{ 'Reopen' if t.is_done else 'Mark as done' }}: {{ t.title }}">{{ icon('check', 14) }}</button>
+            </form>
+            <div class="task-main">
+              <span class="task-title">{{ t.title }}</span>
+              {% if t.description %}<p class="task-desc">{{ t.description }}</p>{% endif %}
+              <span class="task-meta">
+                {% if t.due_date %}<span class="{{ 'text-danger' if t.is_overdue else '' }}">{{ icon('calendar', 13) }} Due {{ t.due_date|date }}</span>{% endif %}
+                <span>{{ icon('user', 13) }} {{ 'Set by you' if t.created_by_id == current_user.id else ('Student\'s own' if t.created_by_id == t.student_id else 'Set by ' ~ t.created_by.full_name) }}</span>
+                {% if t.application %}<span>{{ icon('clipboard', 13) }} {{ t.application.program.name }}</span>{% endif %}
+              </span>
+            </div>
+            <div class="task-side">
+              {{ badge(t.priority_label, t.priority_tone) }}{% if t.status == 'in_progress' %}{{ badge('In progress', 'info') }}{% endif %}
+              {% if t.created_by_id == current_user.id %}
+                <form method="post" action="{{ url_for('expert.task_delete', task_id=t.id) }}" data-confirm="Delete the task '{{ t.title }}'?" data-confirm-label="Delete">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}">
+                  <button class="icon-btn" type="submit" aria-label="Delete {{ t.title }}">{{ icon('trash', 16) }}</button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}{{ empty_state('No tasks yet.', None, 'check-square') }}{% endif %}
+  </section>
+  <section class="dashboard-card" id="new-task" aria-labelledby="nt">
+    <h2 id="nt" class="card-title">Add a task for {{ student.first_name }}</h2>
+    <form class="form" method="post" action="{{ url_for('expert.tasks') }}" data-validate novalidate>
+      {{ task_form.hidden_tag() }}
+      <input type="hidden" name="student_id" value="{{ student.id }}"><input type="hidden" name="next" value="{{ here }}">
+      {{ render_field(task_form.title, placeholder="e.g. Rewrite the SOP introduction") }}
+      <div class="form-row form-row-3">
+        {{ render_field(task_form.due_date, type="date") }}
+        {{ render_field(task_form.priority) }}
+        {% if task_form.application_id.choices|length > 1 %}{{ render_field(task_form.application_id) }}{% endif %}
+      </div>
+      {{ render_textarea(task_form.description, None, 3) }}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Add task</button></div>
+      <p class="form-help">{{ student.first_name }} is notified and can update the status, but not edit or delete it.</p>
+    </form>
+  </section>
+
+{% elif tab == 'appointments' %}
+  <section class="dashboard-card">
+    {% if appts %}
+      <ul class="list">
+        {% for a in appts %}
+          <li class="list-row appt-row-wrap">
+            <span class="list-icon">{{ icon('calendar', 16) }}</span>
+            <span class="list-body">
+              <span class="list-title">{{ a.consultation_type }} · {{ a.duration_minutes }} min</span>
+              <span class="list-meta">{{ local_time(a.scheduled_at) }}</span>
+              {% if a.student_notes %}<span class="list-meta">"{{ a.student_notes }}"</span>{% endif %}
+              {% if a.status == 'requested' and a.scheduled_at > now_utc %}{{ request_actions(a, here) }}{% endif %}
+            </span>
+            {{ badge(a.status_label, a.status_tone) }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}{{ empty_state('No appointments with you yet.', None, 'calendar') }}{% endif %}
+  </section>
+
+{% elif tab == 'notes' %}
+  <section class="dashboard-card" aria-labelledby="nn">
+    <h2 id="nn" class="card-title">Add a private note</h2>
+    <form class="form" method="post" action="{{ url_for('expert.note_create', student_id=student.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}">
+      <label class="visually-hidden" for="note-body">Note</label>
+      <textarea class="input" id="note-body" name="body" rows="3" maxlength="4000" required placeholder="Session takeaways, concerns, next steps…"></textarea>
+      <div class="form-actions"><span class="form-help">{{ icon('shield', 13) }} Visible to experts and administrators only. Never shown to the student.</span><button class="btn btn-primary btn-sm" type="submit">Save note</button></div>
+    </form>
+  </section>
+  <section class="dashboard-card">
+    {% if notes %}
+      <ul class="note-list">
+        {% for n in notes %}
+          <li class="note">
+            <p class="note-body">{{ n.body|nl2br }}</p>
+            <div class="note-meta">
+              <span>{{ n.expert.full_name if n.expert else 'Former expert' }} · {{ n.created_at|time_ago }}</span>
+              {% if n.expert_id == current_user.id %}
+                <form method="post" action="{{ url_for('expert.note_delete', note_id=n.id) }}" data-confirm="Delete this note?" data-confirm-label="Delete">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ here }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">Delete</button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}{{ empty_state('No notes yet.', None, 'notes') }}{% endif %}
+  </section>
+{% endif %}
+{% endblock %}

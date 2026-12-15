@@ -1,0 +1,78 @@
+{% extends "student/visa/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state %}
+{% from "macros/forms.html" import render_field %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}Visa Center{% endblock %}
+{% block page_title %}Visa Center{% endblock %}
+{% block page_subtitle %}Requirements for your nationality, your documents, dates and interview practice in one place.{% endblock %}
+{% block page_actions %}{% if case %}<a class="btn btn-primary" href="{{ url_for('student.visa_case', case_id=case.id) }}">{{ icon('edit', 16) }} Update application</a>{% endif %}{% endblock %}
+{% macro start_form() %}
+    {% if profile_text and not profile_nationality %}<p class="visa-none">{{ icon('info', 15) }} <span>Your profile says "{{ profile_text }}", which is not in our nationality list. Choose it below, or <a href="{{ url_for('student.profile_step', step=1) }}">change your profile</a>.</span></p>{% endif %}
+    <form class="form" method="post" action="{{ url_for('student.visa_case_new') }}">{{ form.csrf_token }}
+      <div class="visa-filter-grid">{{ render_field(form.country) }}{{ render_field(form.nationality, help="Requirements depend on nationality, not on where you live.") }}{{ render_field(form.level) }}</div>
+      <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('student.visa_requirements') }}">Only look at requirements</a><button class="btn btn-primary" type="submit">Start tracking</button></div>
+    </form>
+{% endmacro %}
+{% macro summary(title, ic, key, empty) %}
+  <section class="dashboard-card" aria-labelledby="s-{{ key }}"><h2 class="card-title" id="s-{{ key }}">{{ icon(ic, 17) }} {{ title }}</h2>
+    {% set rows = guide.section(key) if guide.is_ready else [] %}
+    {% if rows %}<ul class="visa-short">{% for r in rows[:4] %}<li>{% if r.is_outdated %}{{ r.title }}{% elif r.amount is not none %}<strong>{{ v.amount(r.amount, r.currency) }}</strong> {{ r.title }}{% else %}{{ r.title }}{% endif %} {{ v.trust(r) }}</li>{% endfor %}</ul>
+      {% if rows|length > 4 %}<p class="text-muted text-sm">And {{ rows|length - 4 }} more.</p>{% endif %}
+      <a class="visa-more" href="{{ url_for('student.visa_requirements', case=case.id, _anchor='g-' ~ key) }}">Details and source<span class="visually-hidden"> for {{ title|lower }}</span></a>
+    {% else %}{{ v.not_recorded(empty) }}{% endif %}</section>
+{% endmacro %}
+{% block content %}
+{{ v.subnav(tab, case) }}
+{% if not case %}
+  <section class="dashboard-card visa-start" aria-labelledby="start-title"><h2 id="start-title" class="card-title">Start your visa preparation</h2><p class="card-text">Choose your destination and nationality. You can change these details later.</p>{{ start_form() }}</section>
+  <section class="dashboard-card">{{ empty_state('No visa application yet.', 'Your checklist, dates and progress appear here once you start tracking one.', 'shield') }}{{ v.change_warning() }}</section>
+{% else %}
+  {{ v.case_switch(cases, case, 'visa') }}
+  <section class="dashboard-card" aria-labelledby="case-title">
+    <div class="card-head"><h2 id="case-title" class="card-title">{{ case.country.name }}</h2>{{ badge(case.status_label, case.status_tone) }}</div>
+    <dl class="visa-facts">
+      <div><dt>Destination</dt><dd>{{ case.country.name }}</dd></div><div><dt>Your nationality</dt><dd>{{ case.nationality.demonym }}</dd></div>
+      <div><dt>Visa category</dt><dd>{{ guide.category.name if guide.category else 'Not chosen yet' }}</dd></div><div><dt>Study level</dt><dd>{{ case.study_level or 'Not chosen' }}</dd></div>
+      <div><dt>Next visa date</dt><dd>{% if next_date %}<a href="{{ next_date.url }}">{{ next_date.date|date }}</a> <span class="text-muted text-sm">{{ next_date.title }}</span>{% else %}None recorded{% endif %}</dd></div>
+      <div><dt>Appointment</dt><dd>{% if appointment %}<a href="{{ appointment.url }}">{{ appointment.date|date }}{% if case.appointment_time %}, {{ case.appointment_time.strftime('%H:%M') }}{% endif %}</a>{% else %}None coming up{% endif %}</dd></div>
+    </dl>
+    {{ v.stepper(stages) }}
+    {% if case.status == 'more_documents' %}<p class="dl-note">{{ icon('alert', 16) }} <span><strong>Additional documents requested.</strong> Add them to your checklist, and their due date to the tracker.</span></p>{% endif %}
+    {% if not case.is_open %}<p class="dl-note">{{ icon('info', 16) }} <span>{{ case.status_label }}{% if case.decided_on %} on {{ case.decided_on|date }}{% endif %}. This application is closed.</span></p>{% endif %}
+  </section>
+  {{ su.prep_path(path, 'From visa to arrival in ' ~ case.country.name_in_sentence, ('visa', 'papers', 'appointment')) }}
+  {{ v.state_notice(guide) }}
+  {% if guide.is_ready %}{{ v.trust_summary(guide) }}{% endif %}
+  <div class="dashboard-grid visa-grid">
+    <section class="dashboard-card span-2" aria-labelledby="docs-title"><div class="card-head"><h2 id="docs-title" class="card-title">{{ icon('folder', 17) }} Required documents</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.visa_documents', case_id=case.id) }}">Open checklist {{ icon('arrow-right', 14) }}</a></div>
+      {% if progress.total %}
+        <p class="card-text">{{ progress.done }} of {{ progress.total }} prepared</p>{{ progress_bar(progress.percent, 'Documents prepared') }}
+        {% if progress.missing %}<h3 class="card-subtitle">Still missing</h3><ul class="visa-bullets visa-cols">{% for e in progress.missing[:8] %}<li>{{ e.title }}</li>{% endfor %}</ul>{% if progress.missing|length > 8 %}<p class="text-muted text-sm">And {{ progress.missing|length - 8 }} more.</p>{% endif %}
+        {% else %}<p class="card-text">Nothing is missing from your checklist.</p>{% endif %}
+        <p class="card-footnote">Counts what you ticked. It does not mean the authority will accept the documents.</p>
+      {% else %}{{ v.not_recorded('No document list is recorded for this selection. Add your own documents to the checklist.') }}{% endif %}
+      {% if passport_note %}<p class="dl-note">{{ icon('alert', 16) }} <span>{{ passport_note }}</span></p>{% endif %}</section>
+    <section class="dashboard-card" aria-labelledby="dates-title"><h2 id="dates-title" class="card-title">{{ icon('calendar', 17) }} Important dates</h2>
+      {% if dates %}<ul class="dl-short">{% for i in dates[:6] %}<li><a href="{{ i.url }}">{{ i.title }}</a><span class="dl-short-date">{{ i.date|date }} · {{ i.when }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="card-text">No dates yet. Add your target date, appointment or arrival deadline in the tracker and you get reminders for them.</p>{% endif %}
+      <a class="visa-more" href="{{ url_for('student.deadlines') }}">Deadline Center</a></section>
+    {{ summary('Eligibility overview', 'check', 'eligibility', 'Not recorded for this selection. Check the official page.') }}
+    <section class="dashboard-card" aria-labelledby="money-title"><h2 id="money-title" class="card-title">{{ icon('wallet', 17) }} Financial requirements</h2>
+      {% set f = guide.finance %}
+      <dl class="visa-pairs"><div><dt>Official minimum proof</dt><dd>{% if f and f.minimum %}<strong>{{ v.amount(f.amount, f.currency) }}</strong> {{ f.period_label }}{% if not f.minimum.is_verified %}<br><span class="visa-flag">{{ icon('info', 13) }} Awaiting verification</span>{% endif %}{% else %}Not recorded{% endif %}</dd></div>
+        <div><dt>Estimated living expenses</dt><dd>{% if f and f.estimate is not none %}<strong>{{ v.amount(f.estimate, f.estimate_currency) }}</strong> per month{% else %}Not available{% endif %}</dd></div></dl>
+      {% if f %}<a class="visa-more" href="{{ url_for('student.visa_requirements', case=case.id, _anchor='g-money') }}">Evidence and sources</a>{% endif %}</section>
+    {{ summary('Visa fee', 'calculator', 'fee', 'The fee is not recorded. Check the official page.') }}
+    {{ summary('Estimated processing time', 'clock', 'processing', 'Not recorded. Ask the embassy or check its page.') }}
+    {{ summary('Application procedure', 'map', 'procedure', 'The steps are not recorded. Check the official page.') }}
+    {{ summary('Appointment preparation', 'users', 'appointment', 'The appointment process is not recorded. Check the official page.') }}
+    <section class="dashboard-card" aria-labelledby="int-title"><h2 id="int-title" class="card-title">{{ icon('message', 17) }} Interview preparation</h2>
+      <p class="card-text">{{ questions }} practice question{{ '' if questions == 1 else 's' }} available, {{ answered }} answered.</p>
+      <a class="visa-more" href="{{ url_for('student.visa_interview', case=case.id) }}">Practise</a></section>
+    <section class="dashboard-card span-2" aria-labelledby="links-title"><h2 id="links-title" class="card-title">{{ icon('external', 17) }} Official links</h2>{{ v.links(guide.links) }}</section>
+  </div>
+  {{ v.change_warning() }}
+  <details class="dashboard-card visa-another"><summary>{{ icon('plus', 16) }} Track another destination</summary>{{ start_form() }}</details>
+{% endif %}
+{% endblock %}

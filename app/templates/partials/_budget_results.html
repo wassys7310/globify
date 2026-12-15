@@ -1,0 +1,4 @@
+{# Planner results only (?partial=1). calculator.js swaps these two blocks into the page while the visitor types. #}
+{% from "macros/budget.html" import summary, verdict, details with context %}
+<div id="budget-summary">{{ summary(r) }}{{ verdict(r, r.first_year, 'First year') }}{{ verdict(r, r.full, 'Full degree') }}</div>
+<div id="budget-details">{{ details(r, possible) }}</div>

@@ -1,0 +1,90 @@
+{% extends "student/deadlines/_base.html" %}
+{% import "macros/deadlines.html" as dl with context %}
+{% from "macros/ui.html" import stat_card, empty_state %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}Deadline Center{% endblock %}
+{% block page_title %}Deadline Center{% endblock %}
+{% block page_subtitle %}Official deadlines, your target dates and your reminders in one place.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.deadline_calendar') }}">{{ icon('calendar', 16) }} Calendar</a>
+  <a class="btn btn-primary" href="{{ url_for('student.deadline_reminder_new') }}">{{ icon('plus', 16) }} Add reminder</a>{% endblock %}
+{% block content %}
+{{ dl.subnav('student.deadlines') }}
+<div class="stat-grid dl-stats">
+  {{ stat_card('Overdue', counts.overdue, 'alert', url_for('student.deadlines', status='overdue') if counts.overdue else None, None, 'warning' if counts.overdue else 'default') }}
+  {{ stat_card('Due today', counts.today, 'clock', url_for('student.deadlines', status='today') if counts.today else None, None, 'warning' if counts.today else 'default') }}
+  {{ stat_card('Approaching', counts.soon, 'bell', url_for('student.deadlines', status='soon') if counts.soon else None, 'Next 14 days') }}
+  {{ stat_card('Upcoming', counts.upcoming, 'calendar', url_for('student.deadlines', status='upcoming') if counts.upcoming else None, 'After 14 days') }}
+  {{ stat_card('Completed', counts.completed, 'check', url_for('student.deadlines', status='completed') if counts.completed else None) }}
+</div>
+
+{% if items %}
+<ul class="su-areas" aria-label="Deadlines by area">
+  {% for a in areas %}<li><a href="{{ url_for('student.deadlines', area=a.key if a.key != area else None, scope=scope if scope != 'mine' else None, _anchor='dates') }}"{% if a.key == area %} aria-current="true"{% endif %}>{{ icon(a.icon, 20) }}<span>{{ a.label }}</span><strong>{{ a.open }}</strong><small>{% if a.next %}Next: {{ a.next.date|date('%d %b %Y') }}{% elif a.open %}All past the date{% else %}No open dates{% endif %}</small></a></li>{% endfor %}
+</ul>
+<section class="dashboard-card" aria-labelledby="weeks-title">
+  <div class="card-head"><h2 class="card-title" id="weeks-title">The next 12 weeks{% if area %}: {{ (areas|selectattr('key', 'equalto', area)|first).label|lower }}{% endif %}</h2>{% if area %}<a class="btn btn-ghost btn-sm" href="{{ url_for('student.deadlines', scope=scope if scope != 'mine' else None) }}">Show every area</a>{% endif %}</div>
+  {{ su.week_strip(weeks) }}
+  {% set ns = namespace(seen=[]) %}{% for w in weeks %}{% for i in w['items'] if i.category not in ns.seen|map(attribute='category')|list %}{% set ns.seen = ns.seen + [i] %}{% endfor %}{% endfor %}
+  {% if ns.seen %}<ul class="su-weeks-key" aria-label="Colour key">{% for i in ns.seen|unique(attribute='category') %}<li>{{ dl.category(i) }}</li>{% endfor %}</ul>
+  {% else %}<p class="card-footnote">Nothing is due in the next 12 weeks. Later dates are in the list below.</p>{% endif %}
+</section>
+{% endif %}
+
+{% for source, r in outdated %}
+  <div class="alert alert-warning" role="status">{{ icon('alert') }}<div><strong>{{ r.program.name if source == 'program' else (r.scholarship.name if source == 'scholarship' else r.university.name) }}: the recorded date is being checked again.</strong>
+    <p>The official source may have changed, so the date is not shown as a deadline. {% if r.official_url|safe_url %}<a href="{{ r.official_url|safe_url }}" target="_blank" rel="noopener noreferrer">Check the official page</a>.{% else %}Check the official page.{% endif %}</p></div></div>
+{% endfor %}
+
+<div class="dl-layout" id="dates">
+  <div class="dl-col">
+    {{ dl.scope_links('student.deadlines', scopes, scope) }}
+    {% if items %}{{ dl.filters('student.deadlines', scope, choices, chosen) }}{% endif %}
+    {% for key, label, rows in groups %}
+      <section class="dashboard-card" aria-labelledby="group-{{ key }}">
+        {% if key in ('completed', 'passed') and not chosen.status %}
+          <details class="dl-group"><summary><h2 class="card-title" id="group-{{ key }}">{{ label }} <span class="tag-count">{{ rows|length }}</span></h2></summary>
+            <ul class="dl-list">{% for item in rows %}{{ dl.row(item) }}{% endfor %}</ul></details>
+        {% else %}
+          <h2 class="card-title" id="group-{{ key }}">{{ label }} <span class="tag-count">{{ rows|length }}</span></h2>
+          <ul class="dl-list">{% for item in rows %}{{ dl.row(item) }}{% endfor %}</ul>
+        {% endif %}
+      </section>
+    {% else %}
+      <section class="dashboard-card">
+        {% if items %}{{ empty_state('No dates match these filters', 'Change or clear the filters to see more.', 'filter', 'Clear filters', url_for('student.deadlines', scope=scope if scope != 'mine' else None)) }}
+        {% elif scope == 'all' %}{{ empty_state('No verified deadlines are recorded yet', 'Dates appear here only after they have been checked against the official source.', 'calendar') }}
+        {% elif follows_anything %}{{ empty_state('No dates recorded yet', 'None of your saved items has a verified deadline. Check the official pages and add the dates you find as your own reminders.', 'calendar', 'Add a reminder', url_for('student.deadline_reminder_new')) }}
+        {% else %}{{ empty_state('Nothing to follow yet', 'Save programs, universities or scholarships to see their verified deadlines here, or add your own reminder.', 'calendar', 'Browse programs', url_for('student.programs')) }}{% endif %}
+      </section>
+    {% endfor %}
+  </div>
+
+  <aside class="dl-aside" aria-label="Summary">
+    <section class="dashboard-card" aria-labelledby="important-title">
+      <h2 class="card-title" id="important-title">Important application dates</h2>
+      {% if important %}
+        <ul class="dl-short">{% for item in important %}<li><a href="{{ item.url }}">{{ item.title }}</a><span class="list-meta">{{ item.target_name or item.context }}</span><span class="dl-short-date">{{ item.date|date }} · {{ item.when }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="card-text">No official deadline or target date is coming up in your list.</p>{% endif %}
+    </section>
+    {% if plannable %}
+    <section class="dashboard-card" aria-labelledby="plan-title">
+      <h2 class="card-title" id="plan-title">Plan your preparation</h2>
+      <p class="card-text">Get recommended dates for documents, tests and letters, counted back from an official deadline.</p>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('student.deadline_timelines') }}">{{ icon('map', 14) }} Open timelines</a>
+    </section>
+    {% endif %}
+    {% if missing %}
+    <section class="dashboard-card" aria-labelledby="missing-title">
+      <h2 class="card-title" id="missing-title">No verified deadline recorded</h2>
+      <p class="card-text">We show a date only after checking it. For these saved items, look at the official page.</p>
+      {{ dl.missing_list(missing) }}
+    </section>
+    {% endif %}
+    <section class="dashboard-card" aria-labelledby="how-title">
+      <h2 class="card-title" id="how-title">Reminders</h2>
+      <p class="card-text">Reminders appear in your Globify notifications, not by email or on your phone. Deadlines can change: confirm every date on the official page.</p>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('student.deadline_reminders', _anchor='reminder-times') }}">{{ icon('settings', 14) }} Choose reminder times</a>
+    </section>
+  </aside>
+</div>
+{% endblock %}

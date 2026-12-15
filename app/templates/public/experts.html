@@ -1,0 +1,53 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% from "macros/ui.html" import empty_state, badge %}
+{% block title %}Study abroad experts{% endblock %}
+{% block meta_description %}Meet the advisors who help students shortlist programs, prepare documents and plan applications.{% endblock %}
+{% block content %}
+{% call page_header("Our experts", "Advisors who help you shortlist programs, prepare documents and plan your applications. They give guidance; admission decisions are always made by universities.", [("Home", url_for('main.index')), ("Experts", None)]) %}{% endcall %}
+<section class="section-tight">
+  <div class="container">
+    {% if experts %}
+      <div class="results-grid">
+        {% for e in experts %}{% set p = e.expert_profile %}
+          <article class="entity-card expert-card">
+            <div class="entity-head">
+              <span class="avatar avatar-lg" aria-hidden="true">{{ e.initials }}</span>
+              <div class="entity-head-text">
+                <h2 class="entity-title">{{ e.full_name }}</h2>
+                <p class="entity-sub">{{ p.title or 'Study abroad advisor' }}</p>
+              </div>
+            </div>
+            {% if p.bio %}<p class="entity-text">{{ p.bio }}</p>{% endif %}
+            <dl class="key-facts compact">
+              {% if p.years_experience %}<div><dt>Experience</dt><dd>{{ p.years_experience }} years</dd></div>{% endif %}
+              {% if p.languages %}<div><dt>Languages</dt><dd>{{ p.languages }}</dd></div>{% endif %}
+              {% if p.country_list %}<div><dt>Countries</dt><dd>{{ p.country_list|join(', ') }}</dd></div>{% endif %}
+            </dl>
+            {% if p.specialization_list %}<ul class="tag-list">{% for s in p.specialization_list %}<li class="tag">{{ s }}</li>{% endfor %}</ul>{% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card">{{ empty_state('No experts available right now', 'Please check back soon or contact us.', 'users', 'Contact us', url_for('main.contact')) }}</div>
+    {% endif %}
+
+    <div class="how-grid">
+      <div><span class="step-number">01</span><h3>Create your profile</h3><p>Share your education, scores, budget and goals so advice starts from the facts.</p></div>
+      <div><span class="step-number">02</span><h3>Get matched</h3><p>An expert who knows your target countries is assigned to your account.</p></div>
+      <div><span class="step-number">03</span><h3>Plan together</h3><p>Book sessions, get document feedback and agree on tasks and dates.</p></div>
+    </div>
+    <div class="callout">
+      <span class="entity-icon" aria-hidden="true">{{ icon('calendar', 20) }}</span>
+      <div><h2 class="callout-title">Book a consultation</h2><p>Create a free account and complete your profile. You can request a session from your dashboard.</p></div>
+      {% if current_user.is_authenticated and current_user.is_student and has_endpoint('student.appointments') %}
+        <a class="btn btn-primary" href="{{ url_for('student.appointments') }}">Request a session</a>
+      {% elif current_user.is_authenticated %}
+        <a class="btn btn-primary" href="{{ dashboard_url }}">Go to my dashboard</a>
+      {% else %}
+        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Create a free account</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

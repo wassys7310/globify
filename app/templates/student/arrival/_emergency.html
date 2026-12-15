@@ -1,0 +1,5 @@
+{# Emergency information of one country. Used by the student page and by the administrators' preview. #}
+<section class="dashboard-card ar-emergency" aria-labelledby="num-title"><h2 class="card-title" id="num-title">{{ icon('alert', 17) }} Emergency numbers: {{ country.name }}</h2>
+  {% if numbers %}{{ a.numbers(numbers) }}{% else %}{{ v.not_recorded('No emergency number is recorded for ' ~ country.name_in_sentence ~ '. We do not guess. Ask your university, or look at the government website, before you need it.') }}{% endif %}</section>
+{% for s in topic.sections if s.key in ('university', 'embassy', 'accommodation', 'passport', 'instructions') %}<section class="dashboard-card" aria-labelledby="e-{{ s.key }}"><h2 class="card-title" id="e-{{ s.key }}">{{ s.label }}</h2><ul class="visa-rules">{% for r in s.records %}{{ a.record(r) }}{% endfor %}</ul></section>{% endfor %}
+{{ a.notes(topic, country.name_in_sentence) }}{{ a.official_links(topic) }}{{ a.advice(topic) }}

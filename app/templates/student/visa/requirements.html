@@ -1,0 +1,40 @@
+{% extends "student/visa/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import breadcrumb, empty_state %}
+{% block title %}Visa requirements{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Visa Center', url_for('student.visa')), ('Requirements', None)]) }}{% endblock %}
+{% block page_title %}Visa requirements{% endblock %}
+{% block page_subtitle %}What is recorded for your nationality, destination and study level, with its official source.{% endblock %}
+{% block content %}
+{{ v.subnav(tab, case) }}
+<form class="dashboard-card visa-filter" method="get" action="{{ url_for('student.visa_requirements') }}" aria-label="Choose what to show">
+  {% if case %}<input type="hidden" name="case" value="{{ case.id }}">{% endif %}
+  <div class="visa-filter-grid">
+    <div class="form-group"><label class="form-label" for="f-country">Destination</label>
+      <select class="input select" id="f-country" name="country" required><option value="">Choose a destination</option>
+        {% for title, rows in [('Visa information recorded', recorded), ('Official links only', others)] %}{% if rows %}<optgroup label="{{ title }}">{% for c in rows %}<option value="{{ c.id }}"{% if country and c.id == country.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</optgroup>{% endif %}{% endfor %}</select></div>
+    <div class="form-group"><label class="form-label" for="f-nationality">Your nationality</label>
+      <select class="input select" id="f-nationality" name="nationality"><option value="">Choose your nationality</option>
+        {% for n in nationalities %}<option value="{{ n.id }}"{% if nationality and n.id == nationality.id %} selected{% endif %}>{{ n.name }}</option>{% endfor %}</select></div>
+    <div class="form-group"><label class="form-label" for="f-level">Study level</label>
+      <select class="input select" id="f-level" name="level"><option value="">Any level</option>
+        {% for x in levels %}<option{% if x == level %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+    {% if guide and guide.categories %}<div class="form-group"><label class="form-label" for="f-category">Visa category</label>
+      <select class="input select" id="f-category" name="category"><option value="">{{ 'Choose a category' if guide.state == 'choose_category' else 'Any that fits' }}</option>
+        {% for c in guide.categories %}<option value="{{ c.id }}"{% if guide.category and c.id == guide.category.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>{% endif %}
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Show requirements</button></div>
+</form>
+{% if guide %}
+  <div class="visa-result-head"><h2>{{ country.name }}{% if nationality %} for {{ nationality.demonym }} nationals{% endif %}</h2>
+    {% if tracked %}<a class="btn btn-secondary btn-sm" href="{{ url_for('student.visa', case=tracked.id) }}">Open my application</a>
+    {% elif nationality and guide.state != 'own_country' %}
+      <form method="post" action="{{ url_for('student.visa_case_new') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="country" value="{{ country.id }}"><input type="hidden" name="nationality" value="{{ nationality.id }}">
+        <input type="hidden" name="level" value="{{ level or '' }}"><input type="hidden" name="category" value="{{ guide.category.id if guide.category else '' }}">
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('plus', 15) }} Track this application</button></form>{% endif %}</div>
+  {% include "student/visa/_guide.html" %}
+{% else %}
+  <section class="dashboard-card">{{ empty_state('Choose a destination.', 'You will see the recorded requirements, or an honest note when nothing is recorded yet.', 'globe') }}</section>
+{% endif %}
+{% endblock %}

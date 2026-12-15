@@ -1,0 +1,44 @@
+{# The recorded information for one selection: `guide` from services.visa. Also used by the administrator preview. #}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import badge %}
+{{ v.state_notice(guide, guide_endpoint or 'student.visa_requirements') }}
+{% macro part(key, title, empty) %}
+  <section class="dashboard-card" aria-labelledby="g-{{ key }}"><h2 id="g-{{ key }}" class="card-title">{{ title }}</h2>
+    {% if guide.section(key) %}<ul class="visa-rules">{% for r in guide.section(key) %}{{ v.rule(r) }}{% endfor %}</ul>{% else %}{{ v.not_recorded(empty) }}{% endif %}</section>
+{% endmacro %}
+{% if guide.is_ready %}
+  {% set route = guide.route %}
+  <section class="dashboard-card" aria-labelledby="g-type">
+    <h2 id="g-type" class="card-title">{{ guide.category.name }}</h2>
+    <p class="card-text"><strong>{{ route.needed_label }}</strong> for {{ guide.nationality.demonym }} nationals{% if guide.level %}, {{ guide.level }}{% endif %}.</p>
+    {% if route.summary %}<p class="visa-text">{{ route.summary }}</p>{% endif %}
+    {% if guide.category.description and not guide.category.is_outdated %}<p class="visa-text">{{ guide.category.description }}</p>{% endif %}
+    {{ v.source(route) }}
+    {{ v.trust_summary(guide) }}
+  </section>
+  <div class="visa-two">
+    {{ part('fee', 'Visa fee', 'The fee is not recorded. Check the official page.') }}
+    {{ part('processing', 'Estimated processing time', 'No processing time is recorded. Ask the embassy or check its page.') }}
+  </div>
+  {{ part('eligibility', 'Eligibility conditions', 'Eligibility conditions are not recorded. Check the official page.') }}
+  <section class="dashboard-card" aria-labelledby="g-docs"><h2 id="g-docs" class="card-title">Required documents</h2>
+    {% if guide.documents %}<ul class="visa-rules">
+      {% for d in guide.documents %}<li class="visa-rule"><h4>{{ d.title }} {% if not d.is_outdated %}{{ badge('If it applies' if d.condition else ('Required' if d.is_required else 'Optional'), 'info' if d.is_required and not d.condition else 'neutral') }}{% endif %}</h4>
+        {% if d.is_outdated %}<p>This requirement is marked as outdated and is being checked again. Use the official page.</p>
+        {% else %}{% if d.condition %}<p><strong>Condition:</strong> {{ d.condition }}</p>{% endif %}{% if d.detail %}<p class="visa-text">{{ d.detail }}</p>{% endif %}{% endif %}
+        <p class="visa-scope">{{ icon('users', 13) }} {{ d.applies_to }}</p>{{ v.source(d) }}</li>{% endfor %}</ul>
+    {% else %}{{ v.not_recorded('No document list is recorded. Use the checklist of the embassy or authority.') }}{% endif %}</section>
+  <section class="dashboard-card visa-finance" aria-labelledby="g-money"><h2 id="g-money" class="card-title">Financial requirements</h2>{{ v.finance(guide.finance) }}</section>
+  {{ part('admission', 'Admission and language requirements', 'Not recorded. Check the official page and your admission letter.') }}
+  {{ part('insurance', 'Health insurance', 'Not recorded. Check the official page.') }}
+  {{ part('procedure', 'Application procedure', 'The steps are not recorded. Check the official page.') }}
+  {{ part('appointment', 'Appointment', 'The appointment process is not recorded. Check the page of the embassy or visa centre.') }}
+  <div class="visa-two">
+    {{ part('biometrics', 'Biometrics', 'Not recorded. Check the official page.') }}
+    {{ part('interview', 'Interview', 'Not recorded. Ask the embassy or check its page.') }}
+  </div>
+  {{ part('after', 'After approval', 'Not recorded. Check the official page.') }}
+{% endif %}
+{% if guide.state != 'own_country' %}
+<section class="dashboard-card" aria-labelledby="g-links"><h2 id="g-links" class="card-title">Official sources</h2>{{ v.links(guide.links) }}{{ v.change_warning() }}</section>
+{% endif %}

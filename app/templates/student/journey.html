@@ -1,0 +1,40 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, breadcrumb %}
+{% import "macros/command_center.html" as cc with context %}
+{% block title %}My journey{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/command_center.css') }}">{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('student.dashboard')), ('My journey', None)]) }}{% endblock %}
+{% block page_title %}My study abroad journey{% endblock %}
+{% block page_subtitle %}Fourteen stages from your profile to student life abroad. Each state comes from your own records.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.next_steps') }}">{{ icon('list', 16) }} My next steps</a>{% endblock %}
+{% block content %}
+{% set w = c.welcome %}
+<section class="dashboard-card" aria-labelledby="now-title">
+  <h2 id="now-title" class="card-title">Where you are</h2>
+  {% if w.stage %}
+    <p class="card-text"><strong>{{ w.stage.title }}</strong> {{ badge(w.stage.state_label, w.stage.tone) }} {{ w.stage.evidence }}</p>
+  {% else %}
+    <p class="card-text">Every stage has evidence of completion.</p>
+  {% endif %}
+  <p class="card-text text-sm">{{ w.completed_stages }} of {{ w.stage_total }} stages completed.</p>
+</section>
+
+<ol class="cc-journey">
+  {% for stage in c.stages %}
+    <li class="cc-journey-item cc-stage-{{ stage.state }}">
+      <span class="cc-stage-dot" aria-hidden="true">{% if stage.state == 'completed' %}{{ icon('check', 13) }}{% elif stage.state == 'attention' %}!{% else %}{{ loop.index }}{% endif %}</span>
+      <div class="cc-journey-body">
+        <h2 class="cc-journey-title">{{ stage.title }} {{ badge(stage.state_label, stage.tone) }}</h2>
+        <p class="text-sm"><span class="cc-label">Evidence:</span> {{ stage.evidence }}</p>
+        <a class="btn btn-ghost btn-sm" href="{{ stage.url }}">{{ stage.link_label }} {{ icon('arrow-right', 14) }}</a>
+      </div>
+    </li>
+  {% endfor %}
+</ol>
+
+<section class="dashboard-card" id="progress" aria-labelledby="metrics-title">
+  <h2 id="metrics-title" class="card-title">Progress, and how it is counted</h2>
+  <div class="cc-metrics">{% for m in c.metrics %}{{ cc.metric(m) }}{% endfor %}</div>
+  <p class="card-footnote">These are separate measures. None of them is an average of the others, and none predicts an admission, scholarship or visa decision.</p>
+</section>
+{% endblock %}

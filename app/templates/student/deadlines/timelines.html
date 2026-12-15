@@ -1,0 +1,27 @@
+{% extends "student/deadlines/_base.html" %}
+{% import "macros/deadlines.html" as dl with context %}
+{% from "macros/ui.html" import empty_state, badge %}
+{% block title %}Preparation timelines{% endblock %}
+{% block page_title %}Preparation timelines{% endblock %}
+{% block page_subtitle %}Recommended dates, counted back from the official deadlines of your saved items.{% endblock %}
+{% block content %}
+{{ dl.subnav('student.deadline_timelines') }}
+<div class="dl-layout">
+  <div class="dl-col"><section class="dashboard-card" aria-labelledby="plans-title">
+    <h2 class="card-title" id="plans-title">Choose a deadline</h2>
+    {% if items %}
+      <ul class="dl-list">{% for item in items %}
+        <li class="dl-row">
+          {{ dl.date_tile(item) }}
+          <div class="dl-main"><a class="dl-title" href="{{ url_for('student.deadline_timeline', source=item.source, item_id=item.id) }}">{{ item.target_name }}</a>
+            <span class="dl-context">{{ item.title }}{{ ' · ' ~ item.intake if item.intake }} · {{ item.date|date }}</span>
+            <span class="dl-meta">{{ dl.category(item) }}{{ dl.nature(item) }}</span></div>
+          <div class="dl-side">{{ badge('In your plan', 'success') if item.key in planned else badge(item.when, item.tone) }}</div>
+        </li>{% endfor %}</ul>
+    {% else %}{{ empty_state('No verified deadline to plan from', 'A timeline is calculated only from a verified official deadline. Save programs, universities or scholarships and check back, or add your own reminders.', 'map', 'Add a reminder', url_for('student.deadline_reminder_new')) }}{% endif %}
+  </section></div>
+  {% if missing %}<aside class="dl-aside" aria-labelledby="missing-title"><section class="dashboard-card">
+    <h2 class="card-title" id="missing-title">No verified deadline recorded</h2>
+    <p class="card-text">We can't suggest dates for these yet.</p>{{ dl.missing_list(missing) }}</section></aside>{% endif %}
+</div>
+{% endblock %}

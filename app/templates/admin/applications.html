@@ -1,0 +1,39 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge, progress_bar %}
+{% from "macros/admin.html" import filter_bar, select_filter with context %}
+{% from "macros/applications.html" import deadline_chip with context %}
+{% block title %}Applications{% endblock %}
+{% block page_title %}Applications{% endblock %}
+{% block page_subtitle %}Every application students are tracking. Students manage their own statuses.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('admin.applications', format='csv', **request.args.to_dict()) }}">{{ icon('download', 16) }} Export CSV</a>{% endblock %}
+{% block content %}
+<nav class="chip-row status-chips" aria-label="Filter by status">
+  <a class="chip{% if not status %} is-active{% endif %}" href="{{ url_for('admin.applications', q=q or None) }}">All <span class="tab-count">{{ counts.values()|sum }}</span></a>
+  {% for key, label in statuses.items() if counts.get(key) %}
+    <a class="chip{% if key == status %} is-active{% endif %}" href="{{ url_for('admin.applications', status=key, q=q or None) }}" {% if key == status %}aria-current="true"{% endif %}>{{ label }} <span class="tab-count">{{ counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+{% call filter_bar('admin.applications', q, 'Student, program or university') %}{% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}{% endcall %}
+<section class="dashboard-card">
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Student</th><th scope="col">Program</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Target date</th><th scope="col">Updated</th></tr></thead>
+      <tbody>
+        {% for a in page.items %}
+          <tr>
+            <td><a href="{{ url_for('admin.student_detail', student_id=a.student_id) }}">{{ a.student.full_name }}</a></td>
+            <td class="cell-main"><a href="{{ url_for('programs.detail', program_id=a.program.id) }}">{{ a.program.name }}</a><span class="cell-sub">{{ a.program.university.name }} · {{ a.program.university.country.name }}</span></td>
+            <td>{{ badge(a.status_label, a.status_tone) }}</td>
+            <td class="cell-progress">{{ progress_bar(a.progress_percent, 'Progress', 'sm') }}<span class="text-sm">{{ a.progress_percent }}%</span></td>
+            <td class="nowrap">{{ deadline_chip(a, today) }}</td>
+            <td class="nowrap">{{ a.updated_at|time_ago }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.applications') }}
+  {% else %}{{ empty_state('No applications match.', None, 'clipboard') }}{% endif %}
+</section>
+{% endblock %}

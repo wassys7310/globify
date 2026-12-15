@@ -1,0 +1,31 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}Accommodation{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('Accommodation', None)]) }}{% endblock %}
+{% block page_title %}Accommodation{% endblock %}
+{% block page_subtitle %}{{ plan.place }} · {{ status[1] }}{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for('student.arrival_stay_new', plan_id=plan.id) }}">{{ icon('plus', 16) }} Add option</a>{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+<section class="dashboard-card" aria-labelledby="st-title"><h2 class="card-title" id="st-title">Compare your options</h2>
+  {% if plan.stays %}<div class="table-wrap" tabindex="0" role="region" aria-label="Your accommodation options"><table class="table ar-stays">
+    <thead><tr><th scope="col">Option</th><th scope="col">Status</th><th scope="col">Cost</th><th scope="col">To university</th><th scope="col">Dates</th><th scope="col">Safety checks</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{% for s in plan.stays %}<tr><td class="cell-main"><a href="{{ url_for('student.arrival_stay_edit', plan_id=plan.id, row_id=s.id) }}">{{ s.name }}</a><br><span class="text-sm text-muted">{{ s.kind_label }}{% if s.address %} · {{ s.address }}{% endif %}</span>{% if s.url %}<br>{{ external_link(s.url) }}{% endif %}</td>
+      <td>{{ badge(s.status_label, s.tone) }}</td>
+      <td>{% if s.cost is not none %}{{ v.amount(s.cost, s.currency) }} {{ s.period_label }}{% if s.period == 'week' %}<br><span class="text-sm text-muted">about {{ v.amount(s.monthly_cost|round, s.currency) }} per month</span>{% endif %}{% if shares[s.id] is not none %}<br><span class="text-sm text-muted">{{ shares[s.id] }}% of your living estimate</span>{% endif %}{% else %}Not set{% endif %}{% if s.deposit is not none %}<br><span class="text-sm text-muted">Deposit {{ v.amount(s.deposit, s.currency) }}</span>{% endif %}</td>
+      <td>{{ '{:g} km'.format(s.distance_km|float) if s.distance_km is not none else 'Not set' }}{% if s.transport %}<br><span class="text-sm text-muted">{{ s.transport }}</span>{% endif %}</td>
+      <td>{{ s.move_in|date if s.move_in else 'Not set' }}{% if s.move_out %} to {{ s.move_out|date }}{% endif %}</td>
+      <td>{{ s.check_list|length }} of {{ s.CHECKS|length }}{% if s.status in ('offered', 'confirmed') and s.open_checks %}<br><span class="text-sm ar-caution">Still open: {{ s.open_checks[0] }}{% if s.open_checks|length > 1 %} and {{ s.open_checks|length - 1 }} more{% endif %}</span>{% endif %}</td>
+      <td class="cell-actions"><a class="icon-btn" href="{{ url_for('student.arrival_stay_edit', plan_id=plan.id, row_id=s.id) }}" aria-label="Edit {{ s.name }}" title="Edit">{{ icon('edit', 16) }}</a>{{ a.delete_button(plan, 'stays', s, s.name) }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}{{ empty_state('No options saved.', 'Globify does not list rooms or rents. Save what you find yourself, then compare cost, distance and safety here.', 'home', 'Add option', url_for('student.arrival_stay_new', plan_id=plan.id)) }}{% endif %}</section>
+{{ a.sections(topic) }}{{ a.related(topic) }}{{ a.notes(topic, plan.place) }}
+<div class="visa-two">{{ a.budget(money, plan) }}{{ a.official_links(topic) }}</div>
+{{ a.advice(topic) }}
+{{ a.saved(plan, 'accommodation', form, 'Your accommodation links', 'For example your university housing office or a student residence.') }}
+{% endblock %}

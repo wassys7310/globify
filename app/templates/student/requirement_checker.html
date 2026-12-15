@@ -1,0 +1,116 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state %}
+{% import "macros/requirements.html" as req_ui with context %}
+{% block title %}Requirement checker{% endblock %}
+{% block page_title %}Requirement checker{% endblock %}
+{% block page_subtitle %}Your profile and documents compared with the requirements listed for the programs and scholarships you track or save.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.profile') }}">{{ icon('user', 16) }} Update profile</a><a class="btn btn-secondary" href="{{ url_for('student.documents') }}">{{ icon('folder', 16) }} Documents</a>{% endblock %}
+{% set t = report.totals %}
+{% block content %}
+<div class="verify-note is-demo req-disclaimer" role="note">{{ icon('info', 16) }}
+  <div><strong>Based on the currently listed requirements, not an admission or scholarship decision.</strong>
+    <span>Globify does not calculate chances or probabilities. Missing information never means you are not eligible, and meeting every listed criterion does not guarantee admission or funding. Grades and test scores are never converted between scales or tests.</span></div>
+</div>
+
+{% if not report.has_targets %}
+  <section class="dashboard-card">
+    {{ empty_state('Nothing to check yet.', 'Track an application or save programs and scholarships. Their listed requirements are compared with your profile here.', 'clipboard', 'Browse programs', url_for('student.programs')) }}
+    <p class="card-text"><a href="{{ url_for('student.scholarships') }}">Browse scholarships</a> · <a href="{{ url_for('finder.index') }}">Use the Study Abroad Finder</a></p>
+  </section>
+{% else %}
+  <section class="dashboard-card" aria-labelledby="summary-title">
+    <div class="card-head"><h2 class="card-title" id="summary-title">Summary</h2>
+      <span class="text-muted text-sm">{{ report.program_count }} program{{ '' if report.program_count == 1 else 's' }} · {{ report.scholarship_count }} scholarship{{ '' if report.scholarship_count == 1 else 's' }}</span></div>
+    {% if t.checked %}
+      {{ req_ui.summary_counts(t, wide=True) }}
+      <p class="card-footnote">Each listed requirement is counted once, even when it applies to several of your programs.
+        {% if t.not_applicable %}{{ t.not_applicable }} do not apply to you according to their listed exemptions.{% endif %}
+        {% if t.unverified %}{{ t.unverified }} {{ 'is' if t.unverified == 1 else 'are' }} not verified against the official source.{% endif %}</p>
+    {% else %}
+      <p class="card-text">No structured requirements are recorded in Globify for these items yet. Check each official page.</p>
+    {% endif %}
+    {% if profile.completion_percentage() < 100 %}<p class="card-text">Your profile is {{ profile.completion_percentage() }}% complete. <a href="{{ url_for('student.profile') }}">Complete it</a> to compare more requirements.</p>{% endif %}
+    {% if report.truncated %}<p class="card-text text-muted">Only your {{ report.targets|length }} most recent tracked and saved items are checked here.</p>{% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="checklist-title">
+    <div class="card-head">
+      <h2 class="card-title" id="checklist-title">Action checklist</h2>
+      {% if report.actions|rejectattr('task')|list %}
+        <form method="post" action="{{ url_for('student.requirement_tasks') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="all" value="1">
+          <button class="btn btn-secondary btn-sm" type="submit">{{ icon('plus', 14) }} Add all to my tasks</button>
+        </form>
+      {% endif %}
+    </div>
+    {% if report.actions %}
+      <ul class="req-actions">
+        {% for a in report.actions %}
+          <li class="req-action">
+            <div class="req-action-main">
+              <strong>{{ a.title }}</strong>
+              <span class="text-muted text-sm">{{ a.detail }}{% if a.needed_for %} For: {{ a.needed_for|join(', ') }}.{% endif %}</span>
+            </div>
+            <div class="req-action-links">
+              {% if a.external %}<a class="btn btn-ghost btn-sm" href="{{ a.url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 14) }} Official page<span class="visually-hidden"> for: {{ a.title }} (opens in a new tab)</span></a>
+              {% else %}<a class="btn btn-ghost btn-sm" href="{{ a.url }}">Open<span class="visually-hidden">: {{ a.title }}</span></a>{% endif %}
+              {% if a.task %}
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('student.tasks') }}#task-{{ a.task.id }}">{{ icon('check', 14) }} In your tasks · {{ a.task.status_label }}<span class="visually-hidden">: {{ a.title }}</span></a>
+              {% else %}
+                <form method="post" action="{{ url_for('student.requirement_tasks') }}" class="inline-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="key" value="{{ a.key }}">
+                  <button class="btn btn-secondary btn-sm" type="submit">{{ icon('plus', 14) }} Add to my tasks<span class="visually-hidden">: {{ a.title }}</span></button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="card-footnote">Tasks are added to your existing task list once each; adding again never creates duplicates.</p>
+    {% else %}
+      <p class="card-text">No next actions from the listed requirements right now.</p>
+    {% endif %}
+  </section>
+
+  {% if report.documents %}
+  <section class="dashboard-card" aria-labelledby="docs-needed-title">
+    <h2 class="card-title" id="docs-needed-title">Required documents</h2>
+    <ul class="req-docs">
+      {% for d in report.documents %}
+        <li class="req-doc">
+          <span class="req-doc-name"><strong>{{ d.label }}</strong> <span class="text-muted text-sm">For: {{ d['for']|join(', ') }}</span></span>
+          <span class="req-doc-state">{{ badge(d.state.state, d.state.tone) }} <span class="text-muted text-sm">{{ d.state.detail }}</span></span>
+          {% if d.state.state == 'Not uploaded' %}
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('student.documents', category=d.category, _anchor='upload-title') }}">{{ icon('upload', 14) }} Upload<span class="visually-hidden"> {{ d.label }}</span></a>
+          {% else %}
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('student.documents', _anchor='cat-' ~ d.category) }}">View<span class="visually-hidden"> {{ d.label }} in your documents</span></a>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="card-footnote">A file being uploaded does not mean it meets a requirement; only files reviewed in Globify count as met, and the provider still makes its own checks.</p>
+  </section>
+  {% endif %}
+
+  {% for target in report.targets %}{% set rec = target.record %}
+    <section class="dashboard-card req-target" aria-labelledby="target-{{ target.kind }}-{{ rec.id }}">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="target-{{ target.kind }}-{{ rec.id }}"><a href="{{ target.url }}">{{ rec.name }}</a></h2>
+          <p class="list-meta">{% if target.kind == 'program' %}{{ rec.university.name }} · {{ rec.university.country.name }} · {{ rec.degree_level }}{% else %}Scholarship · {{ rec.country.name if rec.country else 'Multiple countries' }}{% endif %}</p>
+        </div>
+        <span class="badge-row">{% if target.tracked %}{{ badge('Tracked application', 'info') }}{% endif %}{% if target.saved %}{{ badge('Saved', 'neutral') }}{% endif %}</span>
+      </div>
+      {% if target.checks %}
+        {{ req_ui.overview(target.groups, True, 'target-' ~ target.kind ~ '-' ~ rec.id) }}
+        <details class="req-details">
+          <summary>Show all {{ target.checks|length }} listed requirement{{ '' if target.checks|length == 1 else 's' }}<span class="visually-hidden"> for {{ rec.name }}</span></summary>
+          {{ req_ui.requirement_table(target.checks, 'Listed requirements for ' ~ rec.name, True) }}
+        </details>
+      {% else %}
+        <p class="card-text text-muted">{{ icon("info", 15) }} Requirement information unavailable. Check the official page.</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}

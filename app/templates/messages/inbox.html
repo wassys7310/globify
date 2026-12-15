@@ -1,0 +1,69 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state %}
+{% block title %}Messages{% endblock %}
+{% block page_title %}Messages{% endblock %}
+{% block page_subtitle %}{% if current_user.is_student %}Talk to your expert. For appointment changes, use Appointments.{% else %}Conversations with your students.{% endif %}{% endblock %}
+{% block content %}
+<div class="messenger{% if partner %} has-thread{% endif %}">
+  <aside class="conv-list" aria-label="Conversations">
+    {% if conversations %}
+      <ul>
+        {% for c in conversations %}{% set active = partner and c.partner.id == partner.id %}
+          <li>
+            <a class="conv{% if active %} is-active{% endif %}{% if c.unread %} is-unread{% endif %}" href="{{ url_for(endpoint, **{'with': c.partner.id}) }}" {% if active %}aria-current="true"{% endif %}>
+              <span class="avatar" aria-hidden="true">{{ c.partner.initials }}</span>
+              <span class="conv-text">
+                <span class="conv-name">{{ c.partner.full_name }}{% if c.unread %}<span class="conv-count" aria-label="{{ c.unread }} unread">{{ c.unread }}</span>{% endif %}</span>
+                <span class="conv-preview">{% if c.last %}{{ 'You: ' if c.last.sender_id == current_user.id else '' }}{{ c.last.body|truncate(60) }}{% else %}{{ c.partner.expert_profile.title if c.partner.expert_profile else 'Start the conversation' }}{% endif %}</span>
+              </span>
+              {% if c.last %}<span class="conv-time">{{ c.last.created_at|time_ago }}</span>{% endif %}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No conversations yet', 'Messages appear here once you have an assigned expert.' if current_user.is_student else 'Messages appear here once students are assigned to you.', 'message') }}
+    {% endif %}
+  </aside>
+
+  <section class="thread" aria-label="Conversation">
+    {% if partner %}
+      <header class="thread-head">
+        <a class="icon-btn thread-back" href="{{ url_for(endpoint) }}?list=1" aria-label="Back to conversations">{{ icon('chevron-left', 18) }}</a>
+        <span class="avatar" aria-hidden="true">{{ partner.initials }}</span>
+        <div>
+          <h2 class="thread-name">{{ partner.full_name }}</h2>
+          <p class="list-meta">{% if partner.is_expert %}{{ partner.expert_profile.title if partner.expert_profile else 'Expert' }}{% else %}Student{% if current_user.is_expert %} · <a href="{{ url_for('expert.student_detail', student_id=partner.id) }}">View profile</a>{% endif %}{% endif %}</p>
+        </div>
+      </header>
+      <ol class="thread-body" data-thread data-poll-url="{{ url_for(endpoint ~ '_poll', **{'with': partner.id}) }}"
+          data-after="{{ thread[-1].id if thread else 0 }}" aria-live="polite" aria-relevant="additions" tabindex="0">
+        {% for m in thread %}
+          {% set mine = m.sender_id == current_user.id %}
+          {% if loop.first or m.created_at.date() != loop.previtem.created_at.date() %}
+            <li class="thread-day"><time datetime="{{ m.created_at|iso_utc }}">{{ m.created_at|date }}</time></li>
+          {% endif %}
+          <li class="bubble {{ 'is-mine' if mine else 'is-theirs' }}" data-message-id="{{ m.id }}">
+            <span class="visually-hidden">{{ 'You' if mine else partner.first_name }} said:</span>
+            <p>{{ m.body|nl2br }}</p>
+            <time class="bubble-time" datetime="{{ m.created_at|iso_utc }}" data-local-clock>{{ m.created_at|datetime('%H:%M') }}</time>
+          </li>
+        {% else %}
+          <li class="thread-empty">No messages yet. Say hello and share what you'd like help with.</li>
+        {% endfor %}
+      </ol>
+      <form class="composer" id="composer" method="post" action="{{ url_for(endpoint, **{'with': partner.id}) }}" data-composer>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="visually-hidden" for="body">Message to {{ partner.full_name }}</label>
+        <textarea class="input" id="body" name="body" rows="2" maxlength="4000" required placeholder="Write a message…" data-composer-input>{{ form.body.data or '' }}</textarea>
+        <button class="btn btn-primary" type="submit" aria-label="Send">{{ icon('send', 16) }}<span class="composer-send-label">Send</span></button>
+        {% if form.body.errors %}<p class="form-error">{{ form.body.errors[0] }}</p>{% endif %}
+        <p class="composer-hint">Enter to send · Shift+Enter for a new line</p>
+      </form>
+    {% else %}
+      <div class="thread-placeholder">{{ empty_state('Choose a conversation', None, 'message') }}</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/messages.js') }}" defer></script>{% endblock %}

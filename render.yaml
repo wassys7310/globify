@@ -1,0 +1,86 @@
+# Render Blueprint for Globify. Render reads this file from the GitHub repository and creates the
+# website and its PostgreSQL database. Every push to the main branch redeploys the site automatically.
+#
+# Current set-up: FREE PREVIEW (plan: free).
+#   - The site sleeps after 15 minutes without visitors; the next visit takes about a minute.
+#   - The free database expires 30 days after it is created (14 more days to upgrade, then it is deleted).
+#   - The disk is temporary: uploaded student documents are lost on every redeploy or restart.
+#   - No daily reminders job (cron jobs are not free).
+#
+# To go live for real users, see "Going live for real users" in DEPLOYMENT_GUIDE.md: change both plans,
+# add the disk and the UPLOAD_FOLDER variable, and add the cron job (all shown commented out below).
+
+services:
+  - type: web
+    name: globify
+    runtime: python
+    plan: free                      # paid: starter (0.5 CPU, 512 MB)
+    region: frankfurt               # cannot be changed later; must match the database
+    branch: main
+    buildCommand: pip install -r requirements-prod.txt
+    startCommand: bash deploy/render-start.sh
+    healthCheckPath: /health
+    autoDeployTrigger: commit       # redeploy on every push to main
+    envVars:
+      - key: FLASK_CONFIG
+        value: production
+      - key: SECRET_KEY
+        generateValue: true         # random 256-bit secret made by Render; never stored in git
+      - key: DATABASE_URL
+        fromDatabase:
+          name: globify-db
+          property: connectionString
+      - key: TRUSTED_PROXY_COUNT    # Render's load balancer sits in front of the app
+        value: "1"
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: GUNICORN_WORKERS       # 512 MB of memory: keep the worker count small
+        value: "2"
+      - key: GUNICORN_THREADS
+        value: "2"
+      - key: STARTER_CATALOGUE      # add the starter catalogue on first start (never demo accounts)
+        value: "1"
+      # First administrator, created on the first start. Render asks for these when the Blueprint is set up.
+      # Remove ADMIN_PASSWORD in the Render dashboard once you can sign in.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Paid plan only (persistent disk for uploads):
+      # - key: UPLOAD_FOLDER
+      #   value: /var/data/uploads
+    # Paid plan only:
+    # disk:
+    #   name: globify-uploads
+    #   mountPath: /var/data
+    #   sizeGB: 1
+
+  # Paid only: daily reminders and exchange rates (06:00 UTC).
+  # - type: cron
+  #   name: globify-daily
+  #   runtime: python
+  #   plan: starter
+  #   region: frankfurt
+  #   branch: main
+  #   schedule: "0 6 * * *"
+  #   buildCommand: pip install -r requirements-prod.txt
+  #   startCommand: flask --app wsgi send-reminders && flask --app wsgi update-rates
+  #   envVars:
+  #     - key: FLASK_CONFIG
+  #       value: production
+  #     - key: SECRET_KEY
+  #       fromService: {name: globify, type: web, envVarKey: SECRET_KEY}
+  #     - key: DATABASE_URL
+  #       fromDatabase: {name: globify-db, property: connectionString}
+  #     - key: REMINDER_TIMEZONE     # your zone, e.g. Asia/Karachi or Asia/Kolkata
+  #       value: Asia/Karachi
+
+databases:
+  - name: globify-db
+    plan: free                      # paid: basic plan (about $6 a month), keeps the data
+    region: frankfurt
+    databaseName: globify
+    user: globify
+    ipAllowList: []                 # only Render services can connect

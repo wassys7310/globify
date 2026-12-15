@@ -1,0 +1,53 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}Applications{% endblock %}
+{% block page_title %}My applications{% endblock %}
+{% block page_subtitle %}Track each application's status and your own target dates. You still apply on each university's official portal.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="#add-application">{{ icon('plus', 16) }} Track an application</a>{% endblock %}
+{% block content %}
+{% if total %}{{ su.pipeline(pipeline, 'is-large') }}{% endif %}
+
+<nav class="tabs" aria-label="Filter applications">
+  {% for key, label in filters.items() %}
+    <a class="tab{% if key == view %} is-active{% endif %}" href="{{ url_for('student.applications', show=key) }}" {% if key == view %}aria-current="page"{% endif %}>{{ label }} <span class="tab-count">{{ {"open": summary.open, "closed": summary.closed}.get(key, total) }}</span></a>
+  {% endfor %}
+</nav>
+
+<section aria-label="Application list">
+  {% if apps %}
+    <ul class="su-apps">{% for app in apps %}{{ su.app_card(cards[app.id], today, 'h2') }}{% endfor %}</ul>
+  {% elif total %}
+    <div class="dashboard-card">{{ empty_state('No applications in this view', 'Try the other tabs.', 'clipboard') }}</div>
+  {% else %}
+    <div class="dashboard-card">{{ empty_state('You are not tracking any applications yet', 'Start from a program on your shortlist or any program page.', 'clipboard', 'Browse programs', url_for('student.programs')) }}</div>
+  {% endif %}
+</section>
+
+<section class="dashboard-card" id="add-application" aria-labelledby="add-title">
+  <div class="card-head"><h2 id="add-title" class="card-title">Track an application</h2></div>
+  {% if candidates %}
+    <form class="form" method="post" action="{{ url_for('student.application_create') }}" data-validate novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-row form-row-3">
+        <div class="form-group">
+          <label class="form-label" for="program_id">Program from your shortlist<span class="required" aria-hidden="true"> *</span></label>
+          <select class="input select" id="program_id" name="program_id" required>
+            <option value="">Choose a program</option>
+            {% for p in candidates %}<option value="{{ p.id }}">{{ p.name }} - {{ p.university.name }}</option>{% endfor %}
+          </select>
+          <p class="form-error" id="program_id-error" hidden></p>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="personal_deadline">Your target date</label>
+          <input class="input" type="date" id="personal_deadline" name="personal_deadline" aria-describedby="pd-help">
+          <p class="form-help" id="pd-help">Set it before the official deadline.</p>
+        </div>
+        <div class="form-group form-group-end"><button class="btn btn-primary" type="submit">Start tracking</button></div>
+      </div>
+    </form>
+  {% else %}
+    <p class="card-text">Save programs to your shortlist first, or open any <a href="{{ url_for('student.programs') }}">program page</a> and choose "Track this application".</p>
+  {% endif %}
+</section>
+{% endblock %}

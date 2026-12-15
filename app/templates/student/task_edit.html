@@ -1,0 +1,25 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}Edit task{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([("Tasks", url_for('student.tasks')), ("Edit task", None)]) }}{% endblock %}
+{% block page_title %}Edit task{% endblock %}
+{% block content %}
+<section class="dashboard-card form-card">
+  <form class="form" method="post" action="{{ url_for('student.task_edit', task_id=task.id) }}" data-validate novalidate>
+    {{ form.hidden_tag() }}
+    {{ render_field(form.title) }}
+    <div class="form-row form-row-3">
+      {{ render_field(form.due_date, type="date") }}
+      {{ render_field(form.priority) }}
+      {% if form.application_id.choices|length > 1 %}{{ render_field(form.application_id) }}{% endif %}
+    </div>
+    {{ render_textarea(form.description, None, 4) }}
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{{ url_for('student.tasks') }}">Cancel</a>
+      <button class="btn btn-primary" type="submit">Save changes</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "layouts/dashboard.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import breadcrumb, empty_state %}
+{% block title %}Visa Center preview{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deadlines.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/visa.css') }}">{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Visa Center', url_for('admin.visa_center')), ('Student preview', None)]) }}{% endblock %}
+{% block page_title %}Student preview{% endblock %}
+{% block page_subtitle %}What students with this selection see. Personal estimates and scholarships are left out.{% endblock %}
+{% block page_actions %}{% if guide and guide.category and nationality %}
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.visa_rules_new', category_id=guide.category.id, nationality_id=nationality.id) }}">{{ icon('plus', 14) }} Information</a>
+  <a class="btn btn-secondary btn-sm" href="{{ url_for('admin.visa_documents_new', category_id=guide.category.id, nationality_id=nationality.id) }}">{{ icon('plus', 14) }} Document</a>
+  {% if not guide.route %}<a class="btn btn-primary btn-sm" href="{{ url_for('admin.visa_routes_new', category_id=guide.category.id, nationality_id=nationality.id) }}">{{ icon('plus', 14) }} Nationality route</a>{% endif %}{% endif %}{% endblock %}
+{% macro options(rows, current, label) %}{% for x in rows %}<option value="{{ x.id }}"{% if current and x.id == current.id %} selected{% endif %}>{{ x.name }}</option>{% endfor %}{% endmacro %}
+{% block content %}
+<form class="dashboard-card" method="get" action="{{ url_for('admin.visa_preview') }}" aria-label="Choose what to preview"><div class="visa-filter-grid">
+  <div class="form-group"><label class="form-label" for="p-country">Destination</label><select class="input select" id="p-country" name="country"><option value="">Choose a destination</option>
+    {% if recorded %}<optgroup label="Visa information recorded">{{ options(recorded, country) }}</optgroup>{% endif %}<optgroup label="Official links only">{{ options(others, country) }}</optgroup></select></div>
+  <div class="form-group"><label class="form-label" for="p-nationality">Nationality</label><select class="input select" id="p-nationality" name="nationality"><option value="">Choose a nationality</option>{{ options(nationalities, nationality) }}</select></div>
+  <div class="form-group"><label class="form-label" for="p-level">Study level</label><select class="input select" id="p-level" name="level"><option value="">Any level</option>{% for x in levels %}<option{% if x == level %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+  {% if guide and guide.categories %}<div class="form-group"><label class="form-label" for="p-category">Visa category</label><select class="input select" id="p-category" name="category"><option value="">Any that fits</option>{{ options(guide.categories, guide.category) }}</select></div>{% endif %}
+</div><div class="form-actions"><button class="btn btn-primary" type="submit">Show preview</button></div></form>
+{% if guide %}{% include "student/visa/_guide.html" %}
+{% else %}<section class="dashboard-card">{{ empty_state('Choose a destination and a nationality.', None, 'eye') }}</section>{% endif %}
+{% endblock %}

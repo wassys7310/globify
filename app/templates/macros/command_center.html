@@ -1,0 +1,53 @@
+{# Student Command Center components (Phase 13). Import with context: they use url_for and icon. #}
+{% from "macros/ui.html" import badge, progress_bar %}
+
+{# One recommended action: what, why, how urgent, by when, and where to do it. #}
+{% macro step_row(step) %}
+  <li class="cc-step cc-pri-{{ step.priority }}">
+    <div class="cc-step-main">
+      <div class="cc-step-head">
+        {{ badge(step.priority_label, step.tone) }}
+        <span class="cc-step-module">{{ step.module }}</span>
+        <span class="cc-step-status">{{ step.status }}</span>
+        {% if step.deadline %}<span class="cc-step-date">{{ icon('calendar', 13) }} {{ step.deadline|date }}</span>{% endif %}
+      </div>
+      <a class="cc-step-title" href="{{ step.url }}">{{ step.title }}</a>
+      <p class="cc-step-text">{{ step.explanation }}</p>
+      <p class="cc-step-why"><span class="cc-label">Why:</span> {{ step.reason }}</p>
+    </div>
+    <a class="btn btn-secondary btn-sm cc-step-go" href="{{ step.url }}">{{ step.link_label }} {{ icon('arrow-right', 14) }}</a>
+  </li>
+{% endmacro %}
+
+{% macro stage_item(stage, n) %}
+  <li class="cc-stage cc-stage-{{ stage.state }}">
+    <span class="cc-stage-dot" aria-hidden="true">{% if stage.state == 'completed' %}{{ icon('check', 13) }}{% elif stage.state == 'attention' %}!{% else %}{{ n }}{% endif %}</span>
+    <span class="cc-stage-body">
+      <a class="cc-stage-title" href="{{ stage.url }}">{{ stage.title }}</a>
+      <span class="cc-stage-state">{{ stage.state_label }}</span>
+    </span>
+  </li>
+{% endmacro %}
+
+{# A metric shows a count over a stated total. Without a total there is no percentage and no bar. #}
+{% macro metric(m, explain=True) %}
+  <div class="cc-metric">
+    <div class="cc-metric-head">
+      <a class="cc-metric-label" href="{{ m.url }}">{{ m.label }}</a>
+      {% if m.percent is not none %}<span class="cc-metric-value">{{ m.done }} of {{ m.total }} <span class="text-muted">({{ m.percent }}%)</span></span>{% endif %}
+    </div>
+    {% if m.percent is not none %}{{ progress_bar(m.percent, m.label, 'sm') }}{% else %}<p class="text-muted text-sm">{{ m.empty }}</p>{% endif %}
+    {% if explain %}<p class="cc-metric-explain">{{ m.explanation }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{# A compact Deadline Center date for the alerts card. #}
+{% macro alert_row(item) %}
+  <li class="cc-alert">
+    <span class="cc-alert-date">{{ item.date|date('%d %b') }}<span>{{ item.date.year }}</span></span>
+    <span class="cc-alert-main"><a href="{{ item.url }}">{{ item.title }}</a>{% if item.context %}<span class="list-meta">{{ item.context }}</span>{% endif %}<span class="list-meta">{{ item.category_label }} · {{ item.nature_label }}</span></span>
+    {{ badge(('Overdue · ' ~ item.when) if item.status == 'overdue' else item.when, item.tone) }}
+  </li>
+{% endmacro %}
+
+{% macro money(value, currency) -%}{{ value|money(currency) }}{%- endmacro %}

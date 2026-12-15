@@ -1,0 +1,76 @@
+{# Building blocks of the four detail pages (university, program, country, scholarship).
+   Styles: css/hub.css. Tabs: js/hub.js, which turns the links into tabs; without it every panel is simply shown. #}
+{% from "macros/catalog.html" import source_flag, external_link with context %}
+
+{% macro missing(text) -%}
+  <p class="hub-missing">{{ icon('info', 15) }} <span>{{ text }}</span></p>
+{%- endmacro %}
+
+{# One structured fact: its text, verification state and source, or an honest "not available". #}
+{% macro info_block(item, missing_text, check='the official source') -%}
+  {% if item %}
+    <div class="hub-info">
+      <p>{{ item.summary }}</p>
+      <p class="hub-source">
+        {{ source_flag(item) }}
+        {% if item.is_verified %}<span>Last verified {{ item.last_verified|date }}</span>{% endif %}
+        {% if item.official_url|safe_url %}<span>Source: {{ external_link(item.official_url, item.source_label or None) }}</span>{% endif %}
+        {% if not item.is_verified %}<span>Verify with {{ check }} before relying on it.</span>{% endif %}
+      </p>
+    </div>
+  {% else %}{{ missing(missing_text) }}{% endif %}
+{%- endmacro %}
+
+{# Official links as a titled list. #}
+{% macro link_list(links, title, level=3) -%}
+  {% if links %}
+    <div class="hub-links"><h{{ level }} class="hub-links-title">{{ title }}</h{{ level }}>
+      <ul class="link-list">{% for label, url in links %}<li>{{ external_link(url, label) }}</li>{% endfor %}</ul></div>
+  {% endif %}
+{%- endmacro %}
+
+{# tabs: (panel id, label, icon) #}
+{% macro tab_bar(tabs) -%}
+  <div class="hub-tabs-bar">
+    <div class="container">
+      <nav class="hub-tabs" aria-label="On this page" data-tabs>
+        {% for id, label, icon_name in tabs %}<a class="hub-tab" id="tab-{{ id }}" href="#panel-{{ id }}">{{ icon(icon_name, 17) }} {{ label }}</a>{% endfor %}
+      </nav>
+    </div>
+  </div>
+{%- endmacro %}
+
+{# The way on at the end of a panel. #}
+{% macro next_panel(tabs, current) -%}
+  {% for id, label, icon_name in tabs %}{% if id == current and not loop.last %}{% set following = loop.nextitem %}
+    <p class="hub-onward"><a href="#panel-{{ following[0] }}" data-open-panel><span>Next</span> <strong>{{ following[1] }}</strong> {{ icon('arrow-right', 18) }}</a></p>
+  {% endif %}{% endfor %}
+{%- endmacro %}
+
+{# What is on record and what is not. rows: (label, recorded, panel id) #}
+{% macro record_status(rows, official_url=None, official_label='Official website') -%}
+  {% set have = rows|selectattr(1)|list|length %}
+  <aside class="hub-aside" aria-labelledby="record-title">
+    <div class="hub-record">
+      <h2 class="hub-record-title" id="record-title">What is on record</h2>
+      <p class="hub-record-sum"><strong>{{ have }} of {{ rows|length }}</strong> topics have information</p>
+      <span class="hub-record-bar" aria-hidden="true"><span style="width: {{ (100 * have / rows|length)|round|int }}%"></span></span>
+      <ul class="hub-record-list">
+        {% for label, recorded, panel in rows %}
+          <li class="{{ 'is-there' if recorded else 'is-not' }}"><a href="#panel-{{ panel }}" data-open-panel>{{ icon('check' if recorded else 'info', 15) }} <span>{{ label }}</span> <em>{{ 'Listed' if recorded else 'Not yet' }}</em></a></li>
+        {% endfor %}
+      </ul>
+      <p class="hub-record-note">"Not yet" means it is missing from our records. Check the official source for it.</p>
+      {% if official_url|safe_url %}<a class="btn btn-secondary btn-sm" href="{{ official_url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 15) }} {{ official_label }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+    </div>
+  </aside>
+{%- endmacro %}
+
+{% macro hero_fact(icon_name, label, value, missing_text='Not specified') -%}
+  <div><dt>{{ icon(icon_name, 16) }} {{ label }}</dt><dd{% if not value %} class="is-missing"{% endif %}>{{ value or missing_text }}</dd></div>
+{%- endmacro %}
+
+{# Background reading that stays folded until it is wanted. #}
+{% macro guidance(title) -%}
+  <details class="hub-more"><summary>{{ icon('info', 16) }} {{ title }} {{ icon('chevron-down', 16) }}</summary><div class="hub-more-body">{{ caller() }}</div></details>
+{%- endmacro %}

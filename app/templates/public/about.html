@@ -1,0 +1,29 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% block title %}About{% endblock %}
+{% block content %}
+{% call page_header("About " ~ app_name, "A planning workspace for students who want to study abroad, and the experts who guide them.", [("Home", url_for('main.index')), ("About", None)]) %}{% endcall %}
+<section class="section-tight">
+  <div class="container container-narrow prose">
+    <h2>Why we built it</h2>
+    <p>Applying abroad means juggling countries, programs, scholarships, documents and deadlines across dozens of websites. {{ app_name }} brings the planning into one place: you explore options, keep a shortlist, organise documents and track every application, with an expert alongside you when you want one.</p>
+    <h2>What we believe</h2>
+    <ul>
+      <li><strong>Official sources come first.</strong> Every university, program and scholarship record links to its official page and shows when it was last verified.</li>
+      <li><strong>No guarantees.</strong> Universities, scholarship providers and immigration authorities make their own decisions. We help you prepare well; we never promise outcomes.</li>
+      <li><strong>Facts, not rankings.</strong> When you compare options we show objective information side by side and leave the choice to you.</li>
+      <li><strong>Your data is yours.</strong> Documents are private to you, your assigned expert and administrators who need access to support you.</li>
+    </ul>
+    <aside class="prose-note">Some records on this site are demonstration data and are labelled "Demo data - verify with official source". Treat them as examples, not facts.</aside>
+    <h2>How the journey works</h2>
+    <ol class="roadmap-compact">
+      {% for step in roadmap %}<li><strong>{{ step.title }}</strong> - {{ step.summary }}</li>{% endfor %}
+    </ol>
+    <div class="callout">
+      <span class="entity-icon" aria-hidden="true">{{ icon('message', 20) }}</span>
+      <div><h2 class="callout-title">Questions or corrections?</h2><p>If you spot outdated information, tell us and we will review it.</p></div>
+      <a class="btn btn-secondary" href="{{ url_for('main.contact') }}">Contact us</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

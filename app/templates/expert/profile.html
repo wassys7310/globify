@@ -1,0 +1,20 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/forms.html" import render_field, render_checkbox %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}Profile{% endblock %}
+{% block page_title %}Your expert profile{% endblock %}
+{% block page_subtitle %}Shown to students on the public Experts page and when they book with you.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('main.experts') }}" target="_blank" rel="noopener">View public page {{ icon('external', 14) }}</a>{% endblock %}
+{% block content %}
+<section class="dashboard-card form-card">
+  <form class="form" method="post" action="{{ url_for('expert.profile') }}" data-validate novalidate>
+    {{ form.hidden_tag() }}
+    <div class="form-row">{{ render_field(form.title) }}{{ render_field(form.years_experience, type="number", inputmode="numeric") }}</div>
+    {{ render_textarea(form.bio, "Two or three sentences about how you help students.", 4) }}
+    {{ render_field(form.specializations, help=form.specializations.description) }}
+    <div class="form-row">{{ render_field(form.countries, help=form.countries.description) }}{{ render_field(form.languages) }}</div>
+    {{ render_checkbox(form.is_available) }}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save profile</button></div>
+  </form>
+</section>
+{% endblock %}

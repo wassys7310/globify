@@ -1,0 +1,322 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import progress_bar, empty_state, badge, local_time %}
+{% import "macros/requirements.html" as req_ui with context %}
+{% import "macros/command_center.html" as cc with context %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}Dashboard{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/command_center.css') }}">{% endblock %}
+{% block page_title %}Welcome back, {{ current_user.first_name }}{% endblock %}
+
+{# 1. Where you stand, and the one thing to do next. #}
+{% block page_header %}
+{% set w = c.welcome %}
+<header class="su-hero">
+  <svg class="su-hero-route" viewBox="0 0 520 260" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path d="M-10 230C90 250 130 120 235 132S370 230 425 120 500 26 540 30"/><circle cx="235" cy="132" r="5"/><circle cx="425" cy="120" r="5"/></svg>
+  <div class="su-hero-main">
+    <h1 class="page-title">{{ self.page_title() }}</h1>
+    {% if w.stage %}<p class="su-hero-lead">You are at <a href="{{ w.stage.url }}">{{ w.stage.title }}</a>. {{ w.stage.evidence }}</p>
+    {% else %}<p class="su-hero-lead">Every stage of your journey has evidence of completion.</p>{% endif %}
+    {% if c.top_steps %}{% set s = c.top_steps[0] %}
+      <div class="su-hero-next"><div><span>Do this next</span><strong>{{ s.title }}</strong></div>
+        <a class="btn btn-accent" href="{{ s.url }}">{{ s.link_label }} {{ icon('arrow-right', 15) }}</a></div>
+    {% else %}
+      <p class="su-hero-actions"><a class="btn btn-accent" href="{{ url_for('finder.index') }}">{{ icon('compass', 16) }} Find my options</a></p>
+    {% endif %}
+  </div>
+  <a class="su-hero-ring" href="{{ url_for('student.journey') }}">{{ su.ring(w.completed_stages, w.stage_total, 'Journey stages completed') }}<span>journey stages completed</span></a>
+  <dl class="su-hero-facts">
+    <div><dt>Destination</dt><dd>{{ w.destinations|join(', ') if w.destinations else 'Not chosen yet' }}</dd></div>
+    <div><dt>Study level</dt><dd>{{ w.level or 'Not chosen yet' }}</dd></div>
+    <div><dt>Field</dt><dd>{{ w.fields|join(', ') if w.fields else 'Not chosen yet' }}</dd></div>
+    <div><dt>Intended intake</dt><dd>{{ w.intake or 'Not chosen yet' }}</dd></div>
+    <div><dt>Nationality</dt><dd>{{ w.nationality or 'Not added' }}</dd></div>
+  </dl>
+</header>
+{% endblock %}
+
+{% block content %}
+{% set w = c.welcome %}
+{% if w.missing_preferences %}
+  <p class="su-prompt">{{ icon('sparkle', 17) }} <span>Add your {{ w.missing_preferences|map(attribute=0)|map('lower')|join(', ') }} to get recommendations made for you.</span>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('student.profile_step', step=w.missing_preferences[0][1]) }}">Complete your preferences</a></p>
+{% endif %}
+
+{# 2. Overview: eight counts of real records, each linking to the page that owns them. #}
+<h2 class="visually-hidden">Overview</h2>
+<ul class="su-kpis">
+  {% for card in c.cards %}<li><a class="{{ 'is-warning' if card.tone == 'warning' }}" href="{{ card.url }}"><span class="su-kpi-icon" aria-hidden="true">{{ icon(card.icon, 18) }}</span><span class="su-kpi-label">{{ card.label }}</span><strong class="{{ 'is-text' if card.value is string and card.value|length > 8 }}">{{ card.value }}</strong><span class="su-kpi-hint">{{ card.hint }}</span></a></li>{% endfor %}
+</ul>
+
+<div class="su-cols">
+  <div class="su-main">
+    <section class="dashboard-card" aria-labelledby="next-title">
+      <div class="card-head">
+        <h2 id="next-title" class="card-title">My next steps</h2>
+        {% if c.steps %}<a class="btn btn-ghost btn-sm" href="{{ url_for('student.next_steps') }}">{{ 'All ' ~ c.steps|length ~ ' steps' if c.steps|length > 4 else 'Open list' }} {{ icon('arrow-right', 14) }}</a>{% endif %}
+      </div>
+      {% if c.steps %}
+        <p class="su-sub">{% for key, n in c.step_counts.items() if n %}{{ n }} {{ key }}{{ ', ' if not loop.last }}{% endfor %}. Ordered by urgency, then by date.</p>
+        <ol class="cc-steps">{% for step in c.top_steps[:4] %}{{ cc.step_row(step) }}{% endfor %}</ol>
+      {% else %}
+        {{ empty_state('Nothing to do right now.', 'No open dates, missing information or pending tasks were found in your records.', 'check-square', 'Open the journey', url_for('student.journey')) }}
+      {% endif %}
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="tracker-title">
+      <div class="card-head"><h2 id="tracker-title" class="card-title">My applications</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.applications') }}">Manage {{ icon('arrow-right', 14) }}</a></div>
+      {% if c.tracker %}
+        {{ su.pipeline(c.pipeline) }}
+        <ul class="su-apps is-compact">{% for row in c.tracker[:4] %}{{ su.app_card(row, today, compact=True) }}{% endfor %}</ul>
+        {% if c.tracker|length > 4 %}<p class="card-footnote">Showing 4 of {{ c.tracker|length }}. <a href="{{ url_for('student.applications', show='all') }}">See every application</a></p>{% endif %}
+      {% else %}
+        {{ empty_state('You are not tracking any applications yet.', 'Saving a program does not start an application. Track the ones you apply to, from your shortlist.', 'clipboard', 'Track an application', url_for('student.applications', _anchor='add-application')) }}
+      {% endif %}
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="activity-title">
+      <div class="card-head"><h2 id="activity-title" class="card-title">Recent activity</h2></div>
+      {% if c.activity %}{{ su.activity(c.activity) }}{% else %}{{ empty_state('No activity yet.', 'What you save, upload and update appears here.', 'activity') }}{% endif %}
+    </section>
+  </div>
+
+  <div class="su-side">
+    <section class="dashboard-card" aria-labelledby="center-title">
+      <div class="card-head"><h2 id="center-title" class="card-title">Upcoming deadlines</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.deadlines') }}">Deadline Center {{ icon('arrow-right', 14) }}</a></div>
+      {% set al = c.alerts %}
+      {% if center['items'] %}
+        <p class="su-sub">{% if center.counts.overdue %}<strong class="text-danger">{{ center.counts.overdue }} overdue</strong> · {% endif %}{{ center.counts.today }} due today · {{ center.counts.soon }} in the next 14 days · {{ center.counts.upcoming }} later</p>
+      {% endif %}
+      {% if al.any %}
+        {% for key, heading in [('overdue', 'Past the date'), ('week', 'Within 7 days'), ('month', 'Within 30 days'), ('scholarship', 'Later scholarship deadlines'), ('application', 'Later application deadlines'), ('other', 'Other later dates')] if al[key] %}
+          <h3 class="su-group">{{ heading }} <span class="tag-count">{{ al[key]|length }}</span></h3>
+          <ul class="cc-alerts-list">{% for item in al[key][:3] %}{{ cc.alert_row(item) }}{% endfor %}</ul>
+          {% if al[key]|length > 3 %}<p class="text-sm"><a href="{{ url_for('student.deadlines') }}">{{ al[key]|length - 3 }} more in the Deadline Center</a></p>{% endif %}
+        {% endfor %}
+        <p class="card-footnote">Official dates appear only once verified.</p>
+      {% else %}
+        {{ empty_state('No dates coming up.', 'Verified deadlines of your saved items, your target dates and your reminders appear here.', 'calendar', 'Add a reminder', url_for('student.deadline_reminder_new')) }}
+      {% endif %}
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="profile-title">
+      <div class="card-head"><h2 id="profile-title" class="card-title">My profile</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.profile') }}">Open {{ icon('arrow-right', 14) }}</a></div>
+      <p class="su-profile"><strong>{{ w.name }}</strong><span>{{ w.completion }}% complete</span></p>
+      {{ progress_bar(w.completion, 'Profile completion') }}
+      {% if w.next_section %}<p class="su-sub su-gap-sm">Next: <a href="{{ url_for('student.profile_step', step=w.next_section.step) }}">{{ w.next_section.label }}</a></p>{% endif %}
+      <p class="card-footnote">{% if profile.assigned_expert %}Your expert: {{ profile.assigned_expert.full_name }}{% else %}No expert assigned yet. An expert is assigned once your profile is reviewed.{% endif %}</p>
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="notif-title">
+      <div class="card-head"><h2 id="notif-title" class="card-title">Notifications</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('notifications.index') }}">All{% if c.notifications.unread %} ({{ c.notifications.unread }} unread){% endif %}</a></div>
+      {% if c.notifications['items'] %}
+        <ul class="list">{% for n in c.notifications['items'][:4] %}<li class="list-row{% if not n.is_read %} is-unread{% endif %}"><span class="list-icon">{{ icon(n.icon_name, 16) }}</span><span class="list-body"><a class="list-title" href="{{ url_for('notifications.open', notification_id=n.id) }}">{{ n.title }}</a><span class="list-meta">{{ n.created_at|time_ago }}{% if not n.is_read %} · unread{% endif %}</span></span></li>{% endfor %}</ul>
+      {% else %}{{ empty_state('No notifications yet.', 'Updates about deadlines, documents and messages appear here.', 'bell') }}{% endif %}
+      <p class="card-footnote">Deadline reminders follow <a href="{{ url_for('student.deadline_reminders') }}">your reminder settings</a>.</p>
+    </section>
+  </div>
+</div>
+
+{# 3. The whole journey. #}
+<section class="dashboard-card" aria-labelledby="journey-title">
+  <div class="card-head">
+    <h2 id="journey-title" class="card-title">Your study abroad journey</h2>
+    <span class="cc-head-actions"><a class="btn btn-ghost btn-sm" href="{{ url_for('student.journey') }}">Details and evidence {{ icon('arrow-right', 14) }}</a><a class="btn btn-ghost btn-sm" href="{{ url_for('student.roadmap') }}">Roadmap</a></span>
+  </div>
+  <ol class="cc-timeline">{% for stage in c.stages %}{{ cc.stage_item(stage, loop.index) }}{% endfor %}</ol>
+  <p class="card-footnote">A stage is completed only when your records show it.</p>
+</section>
+
+{# 4. Preparation. #}
+<h2 id="readiness-title" class="su-heading">Preparation</h2>
+{{ su.prep_path(c.path) }}
+<div class="su-prep">
+  <section class="dashboard-card" aria-labelledby="docs-title">
+    <div class="card-head"><h2 id="docs-title" class="card-title">Documents</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.documents') }}">Manage {{ icon('arrow-right', 14) }}</a></div>
+    {% set have = doc_coverage|selectattr(2)|list|length %}
+    <div class="su-docs-sum">{{ su.ring(have, doc_coverage|length, 'Core documents uploaded', 'is-small') }}
+      <p>{{ have }} of {{ doc_coverage|length }} core documents uploaded, {{ doc_coverage|selectattr(3)|list|length }} verified.{% if doc_attention %} <strong class="text-danger">{{ doc_attention }} document{{ '' if doc_attention == 1 else 's' }} need{{ 's' if doc_attention == 1 else '' }} changes.</strong>{% endif %}</p></div>
+    <ul class="su-checks">{% for key, label, uploaded, verified in doc_coverage %}<li class="{{ 'is-done' if uploaded }}"><span aria-hidden="true">{{ icon('check' if uploaded else 'plus', 13) }}</span>{% if uploaded %}<span>{{ label }}</span>{% else %}<a href="{{ url_for('student.documents', category=key, _anchor='upload-title') }}">{{ label }}</a>{% endif %}<em>{{ 'Verified' if verified else ('Uploaded' if uploaded else 'Missing') }}</em></li>{% endfor %}</ul>
+  </section>
+
+  {% set f = c.finance %}
+  <section class="dashboard-card" aria-labelledby="finance-title">
+    <div class="card-head"><h2 id="finance-title" class="card-title">Financial readiness</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.budget') }}">Budget planner {{ icon('arrow-right', 14) }}</a></div>
+    {% if f.plan and f.state != 'unknown' %}<p class="card-text">{{ badge(f.label, f.tone) }}</p><p class="card-text text-sm">{{ f.message }}</p>
+    {% else %}<p class="card-text"><strong>{{ f.message }}</strong></p>{% if f.reason %}<p class="card-text text-sm text-muted">{{ f.reason }}</p>{% endif %}{% endif %}
+    {% if f.plan %}
+      <dl class="key-facts compact">
+        <div><dt>Plan</dt><dd><a href="{{ url_for('student.budget_plan', plan_id=f.plan.id) }}">{{ f.plan.name }}</a></dd></div>
+        <div><dt>Tuition, first year</dt><dd>{{ cc.money(f.tuition, f.currency) if f.tuition_known else 'Not known' }}</dd></div>
+        <div><dt>Living costs, first year</dt><dd>{{ cc.money(f.living, f.currency) if f.living else 'Not known' }}</dd></div>
+        <div><dt>Total known costs</dt><dd>{{ cc.money(f.total, f.currency) }}</dd></div>
+        {% if f.funding %}<div><dt>Confirmed funding</dt><dd>{{ cc.money(f.funding, f.currency) }}</dd></div>{% endif %}
+        <div><dt>Available budget</dt><dd>{{ cc.money(f.budget_amount, f.budget_currency) if f.budget_amount is not none else 'Not entered' }}</dd></div>
+        {% if f.state == 'gap' %}<div><dt>Funding gap</dt><dd class="text-danger">{{ 'At least ' if f.missing }}{{ cc.money(f.difference, f.currency) }}</dd></div>
+        {% elif f.state == 'covered' %}<div><dt>Left after costs</dt><dd>{{ cc.money(f.difference, f.currency) }}</dd></div>{% endif %}
+      </dl>
+      <p class="card-footnote">First year of your most recent plan{% if f.missing %}. Still missing: {{ f.missing|join(', ') }}{% endif %}{% if f.uses_unverified %}. Some listed figures are not verified yet{% endif %}. Not a guarantee of costs.</p>
+    {% else %}
+      {% if f.profile_budget %}<p class="card-text text-sm">Your profile lists a yearly budget of {{ cc.money(f.profile_budget, f.profile_currency or 'EUR') }} (as you entered it).</p>{% endif %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('main.cost_calculator') }}">Plan your budget</a>
+    {% endif %}
+  </section>
+
+  {% set v = c.visa %}
+  <section class="dashboard-card" aria-labelledby="visa-title">
+    <div class="card-head"><h2 id="visa-title" class="card-title">Visa readiness</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.visa') }}">Visa Center {{ icon('arrow-right', 14) }}</a></div>
+    {% if v.case %}
+      {% set vc = v.case %}
+      <p class="card-text"><strong>{{ vc.country.name }}</strong>{% if vc.category %} · {{ vc.category.name }}{% endif %} {{ badge(vc.status_label, vc.status_tone) }}</p>
+      {% if v.progress.total %}{{ progress_bar(v.progress.percent, 'Visa documents prepared') }}
+        <p class="card-text text-sm">{{ v.progress.done }} of {{ v.progress.total }} required documents prepared, <a href="{{ url_for('student.visa_documents', case_id=vc.id) }}">{{ v.progress.missing|length }} missing</a>.</p>
+        {% if v.pending %}<p class="card-text text-sm">Still to prepare: {{ v.pending[:3]|map(attribute='title')|join(', ') }}{% if v.pending|length > 3 %} and {{ v.pending|length - 3 }} more{% endif %}.</p>{% endif %}
+      {% else %}<p class="card-text text-sm">No documents on your checklist yet. <a href="{{ url_for('student.visa_documents', case_id=vc.id) }}">Add documents</a></p>{% endif %}
+      {% if not v.guide_ready and v.guide_state != 'not_needed' %}<p class="card-text text-sm text-muted">Globify has no complete, current record for this selection. Follow the official guidance.</p>{% endif %}
+      <dl class="key-facts compact">
+        <div><dt>Next visa date</dt><dd>{% if v.next %}<a href="{{ v.next.url }}">{{ v.next.date|date }}</a> {{ v.next.title }}{% else %}None{% endif %}</dd></div>
+        <div><dt>Appointment</dt><dd>{% if v.appointment %}<a href="{{ v.appointment.url }}">{{ v.appointment.date|date }}</a>{% else %}None{% endif %}</dd></div>
+      </dl>
+      {% if v.others %}<p class="card-footnote">And {{ v.others }} more visa application{{ '' if v.others == 1 else 's' }}.</p>{% endif %}
+    {% else %}
+      {{ empty_state('No visa application yet.', ('See recorded requirements for ' ~ v.destination ~ ' and your nationality, then track your documents.') if v.destination else 'See recorded requirements for your nationality and track your documents.', 'stamp', 'Open the Visa Center', url_for('student.visa')) }}
+    {% endif %}
+  </section>
+
+  {% set ar = c.arrival %}
+  <section class="dashboard-card" aria-labelledby="arrival-title">
+    <div class="card-head"><h2 id="arrival-title" class="card-title">Arrival preparation</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.arrival') }}">Open {{ icon('arrow-right', 14) }}</a></div>
+    {% if ar.plan %}
+      <p class="card-text"><strong>{{ ar.plan.place }}</strong>{% if ar.days is not none and ar.days >= 0 %} · {{ 'today' if ar.days == 0 else 'in ' ~ ar.days ~ ' day' ~ ('' if ar.days == 1 else 's') }}{% endif %}</p>
+      {{ progress_bar(ar.progress.percent, 'Arrival tasks done') }}
+      <p class="card-text text-sm">{{ ar.progress.done }} of {{ ar.progress.total }} tasks done. Accommodation: {{ ar.accommodation[1]|lower }}. Flights booked: {{ ar.flights_booked }}.</p>
+      <ul class="cc-areas su-two-up">
+        {% for area in ar.areas %}
+          <li><span class="cc-area-name">{{ icon(area.icon, 14) }} {{ area.label }}</span><span class="cc-area-count{{ ' is-done' if area.done == area.total }}">{{ area.done }} of {{ area.total }}</span></li>
+        {% endfor %}
+      </ul>
+      {% if ar.others %}<p class="card-footnote">And {{ ar.others }} more arrival plan{{ '' if ar.others == 1 else 's' }}.</p>{% endif %}
+    {% else %}
+      {{ empty_state('No arrival plan yet.', 'Prepare your journey and your first 30 days once you know your destination.', 'luggage', 'Plan your arrival', url_for('student.arrival')) }}
+    {% endif %}
+  </section>
+
+  {% set e = c.eligibility %}{% set rq = requirements %}
+  <section class="dashboard-card su-wide" aria-labelledby="req-card-title">
+    <div class="card-head"><h2 id="req-card-title" class="card-title">Requirements summary</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.requirements') }}">Requirement checker {{ icon('arrow-right', 14) }}</a></div>
+    <div class="su-req-cols">
+      <div>
+        {% if not rq.has_targets %}
+          {{ empty_state('Nothing to check yet.', 'Track an application or save programs and scholarships to compare their listed requirements with your profile.', 'clipboard', 'Browse programs', url_for('student.programs')) }}
+        {% elif not rq.checked %}
+          <p class="card-text">No structured requirements are recorded yet for your {{ rq.targets|length }} tracked or saved item{{ '' if rq.targets|length == 1 else 's' }}. Check each official page.</p>
+        {% else %}
+          {{ req_ui.summary_counts(rq.totals) }}
+          <p class="card-footnote">Across {{ rq.checked }} listed requirement{{ '' if rq.checked == 1 else 's' }} for your {{ rq.program_count }} program{{ '' if rq.program_count == 1 else 's' }} and {{ rq.scholarship_count }} scholarship{{ '' if rq.scholarship_count == 1 else 's' }}{% if rq.totals.unverified %}; {{ rq.totals.unverified }} not verified{% endif %}. Based on listed requirements only: meeting every listed criterion does not guarantee admission or funding.</p>
+        {% endif %}
+      </div>
+      <div>
+        <h3 class="card-subtitle">Eligibility readiness</h3>
+        <p class="card-text">{{ badge(e.label, e.tone) }} <span class="text-sm">{{ e.why }}</span></p>
+        <dl class="key-facts compact">
+          <div><dt>Confirmed requirements</dt><dd>{{ e.confirmed }} verified against official sources</dd></div>
+          <div><dt>Unverified requirements</dt><dd>{{ e.unverified }}</dd></div>
+          <div><dt>Still pending</dt><dd>{{ e.pending }}</dd></div>
+          <div><dt>Your information</dt><dd>{{ e.reported|join(', ') if e.reported else 'None added' }} (as you reported it)</dd></div>
+        </dl>
+        {% if e.missing_academic %}<p class="card-text text-sm">Missing academic information: {% for label, step in e.missing_academic %}<a href="{{ url_for('student.profile_step', step=step) }}">{{ label|lower }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+
+{# 5. Shortlist and suggestions. The panels become tabs when JavaScript runs (student_ui.js). #}
+<h2 id="recs-title" class="su-heading">Discover</h2>
+<div class="su-cols is-even">
+  <section class="dashboard-card" aria-labelledby="saved-title">
+    <div class="card-head"><h2 id="saved-title" class="card-title">My shortlist</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.shortlist') }}">Open {{ icon('arrow-right', 14) }}</a></div>
+    <div data-su-tabs="Saved items">
+      {% for group in c.saved %}
+        <div data-su-panel>
+          <h3 class="su-group">{{ group.label }} <span class="tag-count">{{ group.count }}</span></h3>
+          {% if group.rows %}
+            <ul class="su-picks">{% for row in group.rows %}
+              {% if row.item_type == 'university' %}{{ su.pick(url_for('universities.detail', university_id=row.university_id), row.university.name, (row.university.city ~ ', ' if row.university.city else '') ~ row.university.country.name, mark=row.university.logo_initials) }}
+              {% elif row.item_type == 'program' %}{{ su.pick(url_for('programs.detail', program_id=row.program_id), row.program.name, row.program.university.name, mark=row.program.university.logo_initials) }}
+              {% else %}{{ su.pick(url_for('scholarships.detail', scholarship_id=row.scholarship_id), row.scholarship.name, row.scholarship.provider or 'Provider not recorded') }}{% endif %}
+            {% endfor %}</ul>
+            {% if group.count > group.rows|length %}<p class="text-sm"><a href="{{ group.url }}">All {{ group.count }} saved {{ group.label|lower }}</a></p>{% endif %}
+          {% else %}{{ empty_state('No ' ~ group.label|lower ~ ' saved', 'Save the ones you like to compare and follow them here.', 'bookmark', 'Browse ' ~ group.label|lower, url_for('student.' ~ group.label|lower)) }}{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="match-title">
+    <div class="card-head"><h2 id="match-title" class="card-title">Suggested for you</h2>{% if c.programs.programs %}<a class="btn btn-ghost btn-sm" href="{{ url_for('student.programs', mine=1) }}">All matching programs {{ icon('arrow-right', 14) }}</a>{% endif %}</div>
+    <div data-su-tabs="Suggestions">
+      <div data-su-panel>
+        <h3 class="su-group">Programs</h3>
+        {% if c.programs.needs_preferences %}{{ empty_state('Tell us what you want to study.', 'Add preferred countries, a degree level and fields to your profile, or start from the Finder.', 'compass', 'Set preferences', url_for('student.profile_step', step=7)) }}
+        {% elif c.programs.programs %}<ul class="su-picks">{% for p, why in c.programs.programs %}{{ su.pick(url_for('programs.detail', program_id=p.id), p.name, p.university.name ~ ' · ' ~ p.university.country.name ~ ' · ' ~ p.degree_level ~ (' · Intake: ' ~ p.intake if p.intake else ''), why, mark=p.university.logo_initials) }}{% endfor %}</ul>
+        {% else %}{{ empty_state('No new matches.', 'No unsaved program in the catalogue matches every preference in your profile. Try widening your preferences.', 'compass', 'Edit preferences', url_for('student.profile_step', step=7)) }}{% endif %}
+      </div>
+      <div data-su-panel>
+        <h3 class="su-group">Universities</h3>
+        {% if c.programs.universities %}<ul class="su-picks">{% for u, why in c.programs.universities %}{{ su.pick(url_for('universities.detail', university_id=u.id), u.name, (u.city ~ ', ' if u.city else '') ~ u.country.name, why, mark=u.logo_initials) }}{% endfor %}</ul>
+        {% else %}<p class="card-text">{{ 'Set your preferences to see universities with matching programs.' if c.programs.needs_preferences else 'No other university offers a matching program.' }} <a href="{{ url_for('universities.index') }}">All universities</a></p>{% endif %}
+      </div>
+      <div data-su-panel>
+        <h3 class="su-group">Scholarships</h3>
+        {% if c.scholarships %}<ul class="su-picks">{% for r in c.scholarships %}{% set s = r.scholarship %}{{ su.pick(url_for('scholarships.detail', scholarship_id=s.id), s.name, (s.provider or 'Provider not recorded') ~ ' · ' ~ (s.country.name if s.country else 'Multiple countries') ~ (' · Next deadline ' ~ r.deadline|date if r.deadline else ' · No verified deadline') ~ (' · Funding: ' ~ r.funding if r.funding else ''), r.reason, r.label, r.tone) }}{% endfor %}</ul>
+          <p class="text-muted text-sm">"Potential match" means nothing recorded rules it out. It is never a confirmation of eligibility or of funding.</p>
+        {% else %}<p class="card-text">Add a degree level and destinations to your profile to see potential matches. <a href="{{ url_for('scholarships.index') }}">Scholarship Finder</a></p>{% endif %}
+      </div>
+    </div>
+    <p class="card-footnote">Based only on the preferences in your profile. Not a ranking, and not a prediction of admission.</p>
+  </section>
+</div>
+
+<section class="dashboard-card" aria-labelledby="schol-card-title">
+  <div class="card-head"><h2 id="schol-card-title" class="card-title">Scholarships you follow</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('scholarships.index') }}">Scholarship Finder {{ icon('arrow-right', 14) }}</a></div>
+  <div class="su-three">
+    <div>
+      <h3 class="card-subtitle">Upcoming verified deadlines</h3>
+      {% if scholarships.deadlines %}<ul class="plain-list">{% for d in scholarships.deadlines %}<li><strong>{{ d.deadline|date }}</strong> · <a href="{{ url_for('scholarships.detail', scholarship_id=d.scholarship_id) }}">{{ d.scholarship.name }}</a> <span class="text-muted text-sm">{{ d.round_label }}</span></li>{% endfor %}</ul>
+      {% else %}<p class="text-muted text-sm">No verified deadlines in the next four months for your saved scholarships. Check each official call.</p>{% endif %}
+    </div>
+    <div>
+      <h3 class="card-subtitle">To compare more criteria</h3>
+      {% if scholarships.missing %}<ul class="plain-list">{% for m in scholarships.missing %}<li><a href="{{ url_for('student.profile') }}">{{ m }}</a></li>{% endfor %}</ul><p class="text-muted text-sm">Missing information never means you are not eligible.</p>
+      {% else %}<p class="text-muted text-sm">Nothing missing for your saved scholarships' listed criteria.</p>{% endif %}
+    </div>
+    <div>
+      <h3 class="card-subtitle">Recently viewed</h3>
+      {% if scholarships.recent %}<ul class="plain-list">{% for s in scholarships.recent %}<li><a href="{{ url_for('scholarships.detail', scholarship_id=s.id) }}">{{ s.name }}</a></li>{% endfor %}</ul>
+      {% else %}<p class="text-muted text-sm">Scholarships you open appear here.</p>{% endif %}
+      <p><a class="btn btn-secondary btn-sm" href="{{ url_for('main.checklist') }}">{{ icon('check-square', 14) }} Application Checklist</a></p>
+    </div>
+  </div>
+</section>
+
+{# 6. Day to day. #}
+<h2 class="su-heading">Day to day</h2>
+<div class="su-three is-cards">
+  <section class="dashboard-card" aria-labelledby="task-title">
+    <div class="card-head"><h2 id="task-title" class="card-title">Pending tasks</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.tasks') }}">All tasks {{ icon('arrow-right', 14) }}</a></div>
+    {% if tasks %}<ul class="list">{% for t in tasks %}<li class="list-row"><span class="list-body"><a class="list-title" href="{{ url_for('student.tasks') }}#task-{{ t.id }}">{{ t.title }}</a><span class="list-meta{{ ' text-danger' if t.is_overdue else '' }}">{% if t.due_date %}{% if t.is_overdue %}Overdue · {% endif %}Due {{ t.due_date|date }}{% else %}No due date{% endif %}</span></span>{{ badge(t.priority_label, t.priority_tone) }}</li>{% endfor %}</ul>
+    {% else %}{{ empty_state('No pending tasks.', 'Tasks from you and your expert appear here.', 'check-square') }}{% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="appt-title">
+    <div class="card-head"><h2 id="appt-title" class="card-title">Appointments</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.appointments') }}">Book {{ icon('arrow-right', 14) }}</a></div>
+    {% if appointments %}<ul class="list">{% for ap in appointments %}<li class="list-row"><span class="list-body"><span class="list-title">{{ ap.consultation_type }}</span><span class="list-meta">{{ local_time(ap.scheduled_at) }} with {{ ap.expert.full_name }}</span></span>{{ badge(ap.status_label, ap.status_tone) }}</li>{% endfor %}</ul>
+    {% else %}{{ empty_state('No appointments scheduled.', 'Book a session with an expert when you need guidance.', 'calendar') }}{% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="progress-title">
+    <div class="card-head"><h2 id="progress-title" class="card-title">Progress</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.journey', _anchor='progress') }}">How it is counted</a></div>
+    {% for m in c.metrics %}{{ cc.metric(m, explain=False) }}{% endfor %}
+    <p class="card-footnote">Separate counts of your own records. They are never averaged together.</p>
+  </section>
+</div>
+{% endblock %}

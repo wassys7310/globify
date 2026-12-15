@@ -1,0 +1,24 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}Arrival plan: {{ plan.country.name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('Edit plan', None)]) }}{% endblock %}
+{% block page_title %}Arrival plan for {{ plan.country.name_in_sentence }}{% endblock %}
+{% block page_subtitle %}Your university, city and airport decide which information you see.{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+<form class="dashboard-card form" method="post" novalidate>{{ form.hidden_tag() }}
+  <div class="visa-two">{{ render_field(form.university, help='Only universities of this destination in the Globify catalogue.') }}
+    {{ render_field(form.city, list='cities', help='Empty: the city of your university.') }}<datalist id="cities">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist></div>
+  {% if airports %}{{ render_field(form.airport, help='Your first airport in the country. Not in the list? Leave it open and add your flight.') }}{% else %}{{ form.airport(hidden=true, **{'aria-hidden': 'true'}) }}{{ v.not_recorded('No airport is recorded for ' ~ plan.country.name_in_sentence ~ ' yet. You can still save your flights.') }}{% endif %}
+  <div class="visa-two">{{ render_field(form.arrival_date, type='date', help='Used for your suggested dates. Once you save a flight with an arrival date, that date is used instead.') }}{{ render_field(form.arrival_time, type='time', help='Local time at your destination.') }}</div>
+  {{ render_textarea(form.notes, 'Only you can see them.', 3) }}
+  <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('student.arrival', plan=plan.id) }}">Cancel</a><button class="btn btn-primary" type="submit">Save plan</button></div></form>
+<section class="dashboard-card danger-zone"><h2 class="card-title">Delete this plan</h2><p class="card-text">Deletes its tasks, flights, accommodation options, links and contacts. Your visa application, documents and budget are not touched.</p>
+  <form method="post" action="{{ url_for('student.arrival_plan_delete', plan_id=plan.id) }}" data-confirm="Delete your arrival plan for {{ plan.country.name_in_sentence }} with everything in it? This can't be undone." data-confirm-title="Delete arrival plan?" data-confirm-label="Delete">{{ a.csrf() }}<button class="btn btn-danger btn-sm" type="submit">{{ icon('trash', 15) }} Delete plan</button></form></section>
+{% endblock %}

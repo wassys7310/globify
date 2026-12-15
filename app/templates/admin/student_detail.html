@@ -1,0 +1,117 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb, badge, progress_bar, empty_state, local_time %}
+{% from "macros/admin.html" import meter %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Student management', url_for('admin.students')), (student.full_name, None)]) }}{% endblock %}
+{% block page_header %}
+<header class="profile-hero">
+  <span class="avatar avatar-lg" aria-hidden="true">{{ student.initials }}</span>
+  <div class="profile-hero-main">
+    <h1 class="page-title">{{ student.full_name }}</h1>
+    <p class="page-subtitle">{{ student.email }} · registered {{ student.created_at|date }}</p>
+    <div class="cell-badges">
+      {{ badge('Active account', 'success') if student.is_active_account else badge('Deactivated', 'danger') }}
+      {% if student.is_demo %}{{ badge('Demo account', 'neutral') }}{% endif %}
+      {% if student.must_change_password %}{{ badge('Must change password', 'warning') }}{% endif %}
+      {% if profile.assigned_expert %}{{ badge('Expert: ' ~ profile.assigned_expert.full_name, 'info') }}{% else %}{{ badge('No expert assigned', 'warning') }}{% endif %}
+    </div>
+  </div>
+  <div class="page-actions"><a class="btn btn-secondary" href="{{ url_for('admin.user_edit', user_id=student.id) }}">{{ icon('settings', 16) }} Account settings</a></div>
+</header>
+{% endblock %}
+{% block content %}
+{% set open_apps = apps|selectattr('is_open')|list|length %}
+{% set missing = checklist|selectattr('state', 'equalto', 'missing')|list|length %}
+<div class="mini-stats" role="list" aria-label="Progress at a glance">
+  <div role="listitem" class="mini-stat"><span class="mini-stat-value">{{ profile.completion_percentage() }}%</span><span class="mini-stat-label">Profile complete</span></div>
+  <div role="listitem" class="mini-stat"><span class="mini-stat-value">{{ open_apps }}</span><span class="mini-stat-label">Open applications · {{ apps|length }} total</span></div>
+  <div role="listitem" class="mini-stat{% if missing %} is-warning{% endif %}"><span class="mini-stat-value">{{ missing }}</span><span class="mini-stat-label">Core documents missing</span></div>
+  <div role="listitem" class="mini-stat"><span class="mini-stat-value">{{ open_tasks }}</span><span class="mini-stat-label">Open tasks</span></div>
+</div>
+<nav class="jump-nav" aria-label="On this page">
+  <a href="#profile">Profile</a><a href="#applications">Applications</a><a href="#shortlist">Shortlist</a><a href="#documents">Documents</a><a href="#appointments">Appointments</a><a href="#notes">Notes</a>
+</nav>
+
+<div class="dashboard-grid" id="profile">
+  <section class="dashboard-card" aria-labelledby="ex-title">
+    <h2 class="card-title" id="ex-title">Assigned expert</h2>
+    <p class="card-text">{% if profile.assigned_expert %}<a href="{{ url_for('admin.expert_edit', user_id=profile.assigned_expert.id) }}">{{ profile.assigned_expert.full_name }}</a>{% else %}<span class="text-danger">No expert assigned</span>{% endif %}</p>
+    {% with next_url=request.path %}{% include "admin/_assign.html" %}{% endwith %}
+  </section>
+  <section class="dashboard-card" aria-labelledby="reg-title">
+    <h2 class="card-title" id="reg-title">Registration</h2>
+    <dl class="key-facts">
+      <div><dt>Registered</dt><dd>{{ student.created_at|date }}</dd></div>
+      <div><dt>Last sign-in</dt><dd>{{ student.last_login_at|time_ago if student.last_login_at else 'Never' }}</dd></div>
+      <div><dt>Lives in</dt><dd>{{ profile.country or '—' }}</dd></div>
+      <div><dt>Nationality</dt><dd>{{ profile.nationality or '—' }}</dd></div>
+    </dl>
+  </section>
+  <section class="dashboard-card" aria-labelledby="pr-title">
+    <div class="card-head"><h2 class="card-title" id="pr-title">Profile</h2>{{ meter(profile.completion_percentage(), 'profile complete') }}</div>
+    <ul class="section-mini">
+      {% for s in profile.section_status() %}<li class="{{ 'is-complete' if s.complete else '' }}">{{ icon('check' if s.complete else 'clock', 13) }} {{ s.label }}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+<section class="dashboard-card" aria-labelledby="ac-title">
+  <h2 class="card-title" id="ac-title">Academic profile and goals</h2>
+  <dl class="detail-grid">
+    <div><dt>Education</dt><dd>{{ profile.current_education or '—' }}</dd></div>
+    <div><dt>Institution</dt><dd>{{ profile.institution or '—' }}</dd></div>
+    <div><dt>Field of study</dt><dd>{{ profile.field_of_study or '—' }}</dd></div>
+    <div><dt>GPA</dt><dd>{{ profile.gpa_display or '—' }}</dd></div>
+    <div><dt>English test</dt><dd>{% if profile.english_test %}{{ profile.english_test }}{% if profile.english_score %} · {{ profile.english_score }}{% endif %}{% else %}—{% endif %}</dd></div>
+    <div><dt>Preferred degree</dt><dd>{{ profile.preferred_degree or '—' }}</dd></div>
+    <div><dt>Countries</dt><dd>{{ profile.preferred_country_list|join(', ') or '—' }}</dd></div>
+    <div><dt>Study areas</dt><dd>{{ profile.preferred_field_list|join(', ') or '—' }}</dd></div>
+  </dl>
+</section>
+
+<section class="dashboard-card" id="applications" aria-labelledby="ap-title">
+  <h2 class="card-title" id="ap-title">Applications ({{ apps|length }})</h2>
+  {% if apps %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Program</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Target date</th><th scope="col">Updated</th></tr></thead>
+    <tbody>{% for a in apps %}<tr><td class="cell-main"><a href="{{ url_for('programs.detail', program_id=a.program.id) }}">{{ a.program.name }}</a><span class="cell-sub">{{ a.program.university.name }} · {{ a.program.university.country.name }}</span></td><td>{{ badge(a.status_label, a.status_tone) }}</td><td class="cell-progress">{{ meter(a.progress_percent) }}</td><td>{{ a.personal_deadline|date if a.personal_deadline else '—' }}</td><td>{{ a.updated_at|time_ago }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="card-text text-muted">No applications tracked.</p>{% endif %}
+</section>
+
+<section class="dashboard-card" id="shortlist" aria-labelledby="sl-title">
+  <h2 class="card-title" id="sl-title">Shortlist ({{ shortlist|length }})</h2>
+  {% if shortlist %}
+    <ul class="chip-list">{% for item in shortlist %}{% set t = item.target %}<li class="saved-chip">{{ icon({'university': 'university', 'program': 'book', 'scholarship': 'award'}[item.item_type], 14) }} {{ t.name if t else 'Removed item' }}</li>{% endfor %}</ul>
+  {% else %}<p class="card-text text-muted">Nothing saved yet.</p>{% endif %}
+</section>
+
+<section class="dashboard-card" id="documents" aria-labelledby="dc-title">
+  <h2 class="card-title" id="dc-title">Documents ({{ docs|length }})</h2>
+  <ul class="doc-checklist" aria-label="Core documents">
+    {% for c in checklist %}<li class="doc-check doc-check-{{ c.state }}">{{ icon('check' if c.state == 'verified' else ('alert' if c.state == 'rejected' else ('clock' if c.state == 'pending_review' else 'file')), 14) }}<span>{{ c.label }}</span>{{ badge(c.state_label, c.tone) }}</li>{% endfor %}
+  </ul>
+  {% if docs %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Document</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Uploaded</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{% for d in docs %}<tr><td class="cell-main"><a href="{{ url_for('admin.document_detail', document_id=d.id) }}">{{ d.title }}</a><span class="cell-sub">{{ d.original_filename }} · {{ d.size_bytes|file_size }}</span></td><td>{{ d.category_label }}</td><td>{{ badge(d.status_label, d.status_tone) }}</td><td>{{ d.uploaded_at|time_ago }}</td>
+      <td class="cell-actions"><a class="icon-btn" href="{{ url_for('admin.document_detail', document_id=d.id) }}" aria-label="Review {{ d.title }}" title="Review">{{ icon('file-check', 16) }}</a><a class="icon-btn" href="{{ url_for('files.download', document_id=d.id) }}" aria-label="Download {{ d.title }}" title="Download">{{ icon('download', 16) }}</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="card-text text-muted">No documents uploaded.</p>{% endif %}
+</section>
+
+<div class="dashboard-grid dashboard-grid-2">
+  <section class="dashboard-card" id="appointments" aria-labelledby="apt-title">
+    <h2 class="card-title" id="apt-title">Appointments ({{ appts|length }})</h2>
+    {% if appts %}
+      <ul class="list">{% for a in appts %}<li class="list-row"><span class="list-body"><span class="list-title">{{ a.consultation_type }} with {{ a.expert.full_name }}</span><span class="list-meta">{{ local_time(a.scheduled_at) }}</span></span>{{ badge(a.status_label, a.status_tone) }}</li>{% endfor %}</ul>
+    {% else %}<p class="card-text text-muted">No appointments.</p>{% endif %}
+  </section>
+  <section class="dashboard-card" id="notes" aria-labelledby="nt-title">
+    <h2 class="card-title" id="nt-title">Expert notes ({{ notes|length }})</h2>
+    {% if notes %}
+      <ul class="note-list">{% for n in notes[:5] %}<li class="note"><p class="note-body">{{ n.body|truncate(200) }}</p><div class="note-meta"><span>{{ n.expert.full_name if n.expert else '—' }} · {{ n.created_at|time_ago }}</span></div></li>{% endfor %}</ul>
+    {% else %}<p class="card-text text-muted">No notes.</p>{% endif %}
+    <p class="card-footnote">{{ icon('shield', 13) }} Private: never shown to the student.</p>
+  </section>
+</div>
+{% endblock %}

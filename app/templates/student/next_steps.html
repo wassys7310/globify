@@ -1,0 +1,39 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, breadcrumb %}
+{% import "macros/command_center.html" as cc with context %}
+{% block title %}My next steps{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/command_center.css') }}">{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('student.dashboard')), ('My next steps', None)]) }}{% endblock %}
+{% block page_title %}My next steps{% endblock %}
+{% block page_subtitle %}Everything Globify recommends for you now, most urgent first. Each step names the record it comes from.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.journey') }}">{{ icon('activity', 16) }} My journey</a>{% endblock %}
+{% block content %}
+<nav class="tabs" aria-label="Filter by priority">
+  <a class="tab{% if not chosen %} is-active{% endif %}" href="{{ url_for('student.next_steps') }}" {% if not chosen %}aria-current="page"{% endif %}>All <span class="tag-count">{{ c.steps|length }}</span></a>
+  {% for key, (label, tone, _) in priorities.items() %}
+    <a class="tab{% if chosen == key %} is-active{% endif %}" href="{{ url_for('student.next_steps', priority=key) }}" {% if chosen == key %}aria-current="page"{% endif %}>{{ label }} <span class="tag-count">{{ c.step_counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+
+<section class="dashboard-card" aria-labelledby="steps-title">
+  <h2 id="steps-title" class="visually-hidden">Recommended steps</h2>
+  {% if steps %}
+    <ol class="cc-steps">{% for step in steps %}{{ cc.step_row(step) }}{% endfor %}</ol>
+  {% elif c.steps %}
+    {{ empty_state('No steps with this priority.', 'Choose another priority above.', 'filter', 'Show all steps', url_for('student.next_steps')) }}
+  {% else %}
+    {{ empty_state('Nothing to do right now.', 'No open dates, missing information or pending tasks were found in your records.', 'check-square', 'Back to the dashboard', url_for('student.dashboard')) }}
+  {% endif %}
+</section>
+
+<section class="dashboard-card" aria-labelledby="how-title">
+  <h2 id="how-title" class="card-title">How the steps are chosen</h2>
+  <ul class="plain-list text-sm">
+    <li><strong>Critical:</strong> a date in the Deadline Center that has passed or is within 7 days.</li>
+    <li><strong>High:</strong> a date within 14 days, missing information or documents that listed requirements ask for, documents an adviser asked you to change, an application ready to submit, a funding gap, or visa and accommodation steps after an acceptance.</li>
+    <li><strong>Medium:</strong> a date within 30 days, a budget to complete, scholarships to research, requirements to confirm on official pages, and remaining preparation.</li>
+    <li><strong>Low:</strong> useful steps that can wait, such as reviewing visa requirements early.</li>
+  </ul>
+  <p class="card-footnote">A step disappears once your records show it is done, for example when you tick a task, upload a document or confirm your accommodation. When your profile does not say where or what you want to study, the first step is to add that, rather than a guess.</p>
+</section>
+{% endblock %}

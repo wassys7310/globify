@@ -1,0 +1,50 @@
+{# Accessible form field helpers. Each field renders its label, error slot and help text. #}
+
+{% macro _describedby(field, help) -%}
+  {{ field.id }}-error{% if help %} {{ field.id }}-help{% endif %}
+{%- endmacro %}
+
+{% macro render_field(field, placeholder="", help=None, autocomplete="on", type=None, list=None, inputmode=None, step=None) %}
+<div class="form-group{% if field.errors %} has-error{% endif %}">
+  <label class="form-label" for="{{ field.id }}">{{ field.label.text }}{% if field.flags.required %}<span class="required" aria-hidden="true"> *</span>{% endif %}</label>
+  {% set extra = {} %}
+  {% if type %}{% set _ = extra.update({'type': type}) %}{% endif %}
+  {% if list %}{% set _ = extra.update({'list': list}) %}{% endif %}
+  {% if inputmode %}{% set _ = extra.update({'inputmode': inputmode}) %}{% endif %}
+  {% if step %}{% set _ = extra.update({'step': step}) %}{% endif %}
+  {% if field.type == 'SelectField' %}
+    {{ field(class_="input select", autocomplete=autocomplete, **{'aria-invalid': 'true' if field.errors else 'false', 'aria-describedby': _describedby(field, help)}) }}
+  {% else %}
+    {% set _ = extra.update({'aria-invalid': 'true' if field.errors else 'false', 'aria-describedby': _describedby(field, help)}) %}
+    {{ field(class_="input", placeholder=placeholder, autocomplete=autocomplete, **extra) }}
+  {% endif %}
+  {% if help %}<p class="form-help" id="{{ field.id }}-help">{{ help }}</p>{% endif %}
+  <p class="form-error" id="{{ field.id }}-error" {% if not field.errors %}hidden{% endif %}>{{ field.errors[0] if field.errors else '' }}</p>
+</div>
+{% endmacro %}
+
+{% macro render_password(field, autocomplete="current-password", help=None, match=None) %}
+<div class="form-group{% if field.errors %} has-error{% endif %}">
+  <label class="form-label" for="{{ field.id }}">{{ field.label.text }}{% if field.flags.required %}<span class="required" aria-hidden="true"> *</span>{% endif %}</label>
+  <div class="input-group">
+    {% set attrs = {'aria-invalid': 'true' if field.errors else 'false', 'aria-describedby': _describedby(field, help)} %}
+    {% if match %}{% set _ = attrs.update({'data-match': match}) %}{% endif %}
+    {{ field(class_="input", autocomplete=autocomplete, **attrs) }}
+    <button class="input-addon" type="button" data-password-toggle="{{ field.id }}" aria-label="Show password" aria-pressed="false">
+      <span data-icon-show>{{ icon('eye') }}</span><span data-icon-hide hidden>{{ icon('eye-off') }}</span>
+    </button>
+  </div>
+  {% if help %}<p class="form-help" id="{{ field.id }}-help">{{ help }}</p>{% endif %}
+  <p class="form-error" id="{{ field.id }}-error" {% if not field.errors %}hidden{% endif %}>{{ field.errors[0] if field.errors else '' }}</p>
+</div>
+{% endmacro %}
+
+{% macro render_checkbox(field) %}
+<div class="form-group form-check{% if field.errors %} has-error{% endif %}">
+  <label class="checkbox" for="{{ field.id }}">
+    {{ field(**{'aria-describedby': field.id ~ '-error'}) }}
+    <span>{{ field.label.text }}</span>
+  </label>
+  <p class="form-error" id="{{ field.id }}-error" {% if not field.errors %}hidden{% endif %}>{{ field.errors[0] if field.errors else '' }}</p>
+</div>
+{% endmacro %}

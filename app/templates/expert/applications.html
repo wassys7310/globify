@@ -1,0 +1,44 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, badge, progress_bar %}
+{% from "macros/applications.html" import deadline_chip with context %}
+{% from "macros/expert.html" import student_link with context %}
+{% block title %}Applications{% endblock %}
+{% block page_title %}Applications{% endblock %}
+{% block page_subtitle %}Every application your students are tracking.{% endblock %}
+{% block content %}
+<form class="toolbar" method="get" action="{{ url_for('expert.applications') }}">
+  <label class="visually-hidden" for="f-student">Student</label>
+  <select class="input select input-sm" id="f-student" name="student" data-autosubmit>
+    <option value="">All students</option>
+    {% for sid, name in students %}<option value="{{ sid }}" {% if sid == student_id %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label class="visually-hidden" for="f-status">Status</label>
+  <select class="input select input-sm" id="f-status" name="status" data-autosubmit>
+    <option value="">Any status</option>
+    {% for key, label in statuses.items() %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+</form>
+<section class="dashboard-card">
+  {% if apps %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Student</th><th scope="col">Program</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Target date</th></tr></thead>
+      <tbody>
+        {% for a in apps %}
+          <tr>
+            <td>{{ student_link(a.student) }}</td>
+            <td><a href="{{ url_for('programs.detail', program_id=a.program.id) }}">{{ a.program.name }}</a><span class="cell-sub">{{ a.program.university.name }}</span></td>
+            <td>{{ badge(a.status_label, a.status_tone) }}</td>
+            <td class="cell-progress">{{ progress_bar(a.progress_percent, 'Progress', 'sm') }}<span class="text-sm">{{ a.progress_percent }}%</span></td>
+            <td class="nowrap">{{ deadline_chip(a, today) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('No applications match.', None, 'clipboard') }}
+  {% endif %}
+</section>
+{% endblock %}

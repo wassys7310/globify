@@ -1,0 +1,142 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, badge %}
+{% from "macros/admin.html" import bar_list, column_chart, donut, meter, section_head %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block page_subtitle %}Trends from the platform's own records. Nothing is estimated: when there is too little data, the chart says so.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('admin.reports') }}">{{ icon('download', 16) }} Reports</a>{% endblock %}
+{% block content %}
+<nav class="jump-nav" aria-label="On this page">
+  <a href="#students">Students</a><a href="#applications">Applications</a><a href="#interest">Destinations and study areas</a>
+  <a href="#scholarships">Scholarships</a><a href="#catalogue">Catalogue</a><a href="#experts">Expert workload</a><a href="#search">Search</a>
+</nav>
+
+<h2 class="an-heading" id="students">Students</h2>
+<div class="dashboard-grid">
+  <section class="dashboard-card span-2" aria-labelledby="m-title">
+    {{ section_head('Registrations per month', 'm-title', None, None, signups_total ~ ' in the last 12 months') }}
+    {% if signups_total %}{{ column_chart(monthly, 'New student registrations per month', '') }}
+    {% else %}{{ empty_state('No student registrations in the last 12 months.', 'The chart appears once students sign up.', 'chart') }}{% endif %}
+  </section>
+  <section class="dashboard-card" aria-labelledby="w-title">
+    {{ section_head('Last 12 weeks', 'w-title') }}
+    {% if weekly|map(attribute=1)|sum %}
+      <table class="table table-compact"><caption class="visually-hidden">Student registrations per week</caption>
+        <thead><tr><th scope="col">Week of</th><th scope="col" class="num">Sign-ups</th></tr></thead>
+        <tbody>{% for label, n in weekly|reverse %}<tr><td>{{ label }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}{{ empty_state('No sign-ups in the last 12 weeks.', None, 'users') }}{% endif %}
+  </section>
+</div>
+
+<h2 class="an-heading" id="applications">Applications</h2>
+<div class="dashboard-grid">
+  <section class="dashboard-card" aria-labelledby="s-title">
+    {{ section_head('Status distribution', 's-title', 'Applications', url_for('admin.applications')) }}
+    {{ bar_list(by_status|selectattr(1)|list, 'Applications by status', 'No applications tracked yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="d-title">
+    {{ section_head('Documents', 'd-title', 'Review queue', url_for('admin.documents')) }}
+    {{ donut(docs, 'Documents by review status', 'No documents uploaded yet.', 'documents') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="a-title">
+    {{ section_head('Appointments', 'a-title', 'All', url_for('admin.appointments')) }}
+    {{ bar_list(appts|selectattr(1)|list, 'Appointments by status', 'No appointments yet.') }}
+  </section>
+</div>
+
+<h2 class="an-heading" id="interest">Popular destinations and study areas</h2>
+<div class="dashboard-grid">
+  <section class="dashboard-card" aria-labelledby="pd-title">
+    {{ section_head('Destinations in student profiles', 'pd-title') }}
+    {{ bar_list(preferred, 'Countries students prefer', 'No student has listed a preferred country yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="ad-title">
+    {{ section_head('Destinations of applications', 'ad-title') }}
+    {{ bar_list(by_country, 'Applications by destination country', 'No applications yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="sl-title">
+    {{ section_head('Saved to shortlists', 'sl-title') }}
+    {{ bar_list(shortlists|selectattr(1)|list, 'Shortlist items by type', 'Nothing saved to a shortlist yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="pf-title">
+    {{ section_head('Study areas in student profiles', 'pf-title') }}
+    {{ bar_list(fields, 'Study areas students prefer', 'No student has listed a preferred study area yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="af-title">
+    {{ section_head('Study areas of applications', 'af-title') }}
+    {{ bar_list(app_fields, 'Applications by study area', 'No applications yet.') }}
+  </section>
+</div>
+
+<h2 class="an-heading" id="scholarships">Scholarship activity</h2>
+<div class="dashboard-grid">
+  <section class="dashboard-card span-2" aria-labelledby="st-title">
+    {{ section_head('Most saved scholarships', 'st-title', None, None, scholarships.savers ~ ' student' ~ ('' if scholarships.savers == 1 else 's') ~ ' saved at least one') }}
+    {{ bar_list(scholarships.top, 'Most saved scholarships', 'No student has saved a scholarship yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="ss-title">
+    {{ section_head('Catalogue by listing status', 'ss-title', 'Scholarships', url_for('admin.scholarships')) }}
+    {{ bar_list(scholarships.by_status, 'Scholarships by listing status', 'No scholarships in the catalogue.') }}
+  </section>
+</div>
+
+<h2 class="an-heading" id="catalogue">Catalogue completeness</h2>
+<div class="complete-grid">
+  {% for c in completeness %}
+    <section class="dashboard-card" aria-labelledby="cc-{{ loop.index }}">
+      {{ section_head(c.label, 'cc-' ~ loop.index, 'Open', url_for(c.endpoint, sort='completeness')) }}
+      {% if c.total %}
+        <div class="complete-summary">
+          <div><span class="complete-big">{{ c.average }}%</span><span class="text-sm text-muted">average completeness</span></div>
+          <div><span class="complete-big">{{ c.complete }}</span><span class="text-sm text-muted">of {{ c.total }} complete</span></div>
+          <div><span class="complete-big">{{ c.verified }}</span><span class="text-sm text-muted">verified</span></div>
+        </div>
+        <h3 class="insight-heading">Field filled in</h3>
+        <ul class="field-list">
+          {% for label, pct in c.fields %}<li><span>{{ label|capitalize }}</span>{{ meter(pct) }}</li>{% endfor %}
+        </ul>
+      {% else %}{{ empty_state('No records yet.', None, 'layers') }}{% endif %}
+    </section>
+  {% endfor %}
+</div>
+
+<h2 class="an-heading" id="experts">Expert workload</h2>
+<section class="dashboard-card" aria-labelledby="ew-title">
+  {{ section_head('Work per expert', 'ew-title', 'Experts', url_for('admin.experts')) }}
+  {% if workload %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Expert</th><th scope="col" class="num">Students</th><th scope="col" class="num">Open applications</th><th scope="col" class="num">Documents to review</th><th scope="col" class="num">Open tasks</th><th scope="col" class="num">Upcoming appointments</th><th scope="col">Requests</th></tr></thead>
+    <tbody>
+      {% for w in workload %}{% set p = w.expert.expert_profile %}
+        <tr>
+          <td class="cell-main"><a href="{{ url_for('admin.expert_edit', user_id=w.expert.id) }}">{{ w.expert.full_name }}</a>{% if not w.expert.is_active_account %} {{ badge('Deactivated', 'danger') }}{% endif %}</td>
+          <td class="num">{{ w.students }}</td><td class="num">{{ w.open_applications }}</td>
+          <td class="num">{% if w.pending_documents %}<strong class="text-warning-strong">{{ w.pending_documents }}</strong>{% else %}0{% endif %}</td>
+          <td class="num">{{ w.open_tasks }}</td><td class="num">{{ w.upcoming }}</td>
+          <td>{{ badge('Accepting', 'success') if p and p.is_available else badge('Paused', 'neutral') }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty_state('No experts yet.', None, 'user', 'Create an expert account', url_for('admin.user_new')) }}{% endif %}
+</section>
+
+<h2 class="an-heading" id="search">Search</h2>
+<section class="dashboard-card" aria-labelledby="sr-title">
+  {{ section_head('Search insights', 'sr-title', None, None, 'Last ' ~ search.days ~ ' days · anonymous') }}
+  <div class="insight-cols">
+    <div>
+      <h3 class="insight-heading">Most searched</h3>
+      {% if search.top %}<ol class="insight-list">{% for term, n in search.top %}<li><a href="{{ url_for('main.search', q=term) }}">{{ term }}</a><span class="text-muted">{{ n }}</span></li>{% endfor %}</ol>
+      {% else %}<p class="card-text">No searches recorded yet.</p>{% endif %}
+    </div>
+    <div>
+      <h3 class="insight-heading">Found nothing</h3>
+      {% if search.zero %}<ol class="insight-list">{% for term, n in search.zero %}<li><a href="{{ url_for('main.search', q=term) }}">{{ term }}</a><span class="text-muted">{{ n }}</span></li>{% endfor %}</ol>
+        <p class="card-footnote">These can point to missing programs, scholarships or guides.</p>
+      {% else %}<p class="card-text">No empty searches recorded.</p>{% endif %}
+    </div>
+  </div>
+  <p class="card-footnote">Counts only: no user, session or IP address is stored, and searches that look like an email address or phone number are never recorded.</p>
+</section>
+{% endblock %}

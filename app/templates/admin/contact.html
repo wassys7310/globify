@@ -1,0 +1,36 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge %}
+{% block title %}Contact messages{% endblock %}
+{% block page_title %}Contact messages{% endblock %}
+{% block page_subtitle %}Messages sent through the public contact form.{% endblock %}
+{% block content %}
+<nav class="tabs" aria-label="Filter by status">
+  <a class="tab{% if not status %} is-active{% endif %}" href="{{ url_for('admin.contact_messages') }}">All <span class="tab-count">{{ counts.values()|sum }}</span></a>
+  {% for key, label in statuses.items() %}
+    <a class="tab{% if key == status %} is-active{% endif %}" href="{{ url_for('admin.contact_messages', status=key) }}" {% if key == status %}aria-current="page"{% endif %}>{{ label }} <span class="tab-count">{{ counts.get(key, 0) }}</span></a>
+  {% endfor %}
+</nav>
+{% if page.items %}
+  <ul class="contact-list">
+    {% for m in page.items %}
+      <li class="dashboard-card contact-item" id="msg-{{ m.id }}">
+        <div class="contact-head">
+          <div><h2 class="contact-subject">{{ m.subject }}</h2>
+            <p class="list-meta">{{ m.name }} · <a href="mailto:{{ m.email }}?subject={{ ('Re: ' ~ m.subject)|urlencode }}">{{ m.email }}</a> · {{ m.topic }} · {{ m.created_at|time_ago }}{% if m.user %} · account: <a href="{{ url_for('admin.user_edit', user_id=m.user.id) }}">{{ m.user.full_name }}</a>{% endif %}</p></div>
+          {{ badge(m.status_label, tones[m.status]) }}
+        </div>
+        <p class="contact-body">{{ m.message|nl2br }}</p>
+        <form class="contact-actions" method="post" action="{{ url_for('admin.contact_status', message_id=m.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+          <label class="visually-hidden" for="st-{{ m.id }}">Status</label>
+          <select class="input select input-sm" id="st-{{ m.id }}" name="status">{% for key, label in statuses.items() %}<option value="{{ key }}" {% if key == m.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <button class="btn btn-secondary btn-sm" type="submit">Update</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+  {{ pagination(page, 'admin.contact_messages') }}
+{% else %}
+  <div class="dashboard-card">{{ empty_state('No messages here.', None, 'mail') }}</div>
+{% endif %}
+{% endblock %}

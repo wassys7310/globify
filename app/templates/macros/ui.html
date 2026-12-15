@@ -1,0 +1,70 @@
+{# Reusable UI components. #}
+
+{% macro badge(text, tone="neutral") -%}
+  <span class="badge badge-{{ tone }}">{{ text }}</span>
+{%- endmacro %}
+
+{% macro stat_card(label, value, icon_name, href=None, hint=None, tone="default") %}
+  {% set tag = 'a' if href else 'div' %}
+  <{{ tag }} class="stat-card stat-{{ tone }}" {% if href %}href="{{ href }}"{% endif %}>
+    <span class="stat-icon" aria-hidden="true">{{ icon(icon_name, 20) }}</span>
+    <span class="stat-body">
+      <span class="stat-label">{{ label }}</span>
+      <span class="stat-value">{{ value }}</span>
+      {% if hint %}<span class="stat-hint">{{ hint }}</span>{% endif %}
+    </span>
+  </{{ tag }}>
+{% endmacro %}
+
+{% macro progress_bar(percent, label=None, size="md") %}
+  <div class="progress progress-{{ size }}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ percent }}" aria-label="{{ label or 'Progress' }}">
+    <span class="progress-fill" style="width: {{ percent }}%"></span>
+  </div>
+{% endmacro %}
+
+{% macro empty_state(title, text=None, icon_name="info", action_label=None, action_href=None) %}
+  <div class="empty-state">
+    <span class="empty-icon" aria-hidden="true">{{ icon(icon_name, 22) }}</span>
+    <p class="empty-title">{{ title }}</p>
+    {% if text %}<p class="empty-text">{{ text }}</p>{% endif %}
+    {% if action_label and action_href %}<a class="btn btn-secondary btn-sm" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro breadcrumb(items) %}
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <ol>
+      {% for label, href in items %}
+        <li>{% if href and not loop.last %}<a href="{{ href }}">{{ label }}</a>{% else %}<span aria-current="page">{{ label }}</span>{% endif %}</li>
+      {% endfor %}
+    </ol>
+  </nav>
+{% endmacro %}
+
+{% macro pagination(page_obj, endpoint) %}
+  {% if page_obj.pages > 1 %}
+  <nav class="pagination" aria-label="Pagination">
+    {% set args = request.args.to_dict() %}
+    {% if page_obj.has_prev %}{% set _ = args.update({'page': page_obj.prev_num}) %}
+      <a class="page-link" href="{{ url_for(endpoint, **args) }}" aria-label="Previous page">{{ icon('chevron-left', 16) }}</a>
+    {% endif %}
+    {% for p in page_obj.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+      {% if p %}{% set _ = args.update({'page': p}) %}
+        <a class="page-link{% if p == page_obj.page %} is-current{% endif %}" href="{{ url_for(endpoint, **args) }}" {% if p == page_obj.page %}aria-current="page"{% endif %}>{{ p }}</a>
+      {% else %}<span class="page-gap" aria-hidden="true">…</span>{% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}{% set _ = args.update({'page': page_obj.next_num}) %}
+      <a class="page-link" href="{{ url_for(endpoint, **args) }}" aria-label="Next page">{{ icon('chevron-right', 16) }}</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+{% endmacro %}
+
+{% macro coming_soon(title, phase_note) %}
+  <div class="alert alert-info">{{ icon('info') }}<div><strong>{{ title }}</strong><p>{{ phase_note }}</p></div></div>
+{% endmacro %}
+
+{# A UTC time rendered as "27 Sep 2026, 12:00 UTC" and converted to the viewer's local time by main.js. #}
+{% macro local_time(value, fmt='%a %d %b %Y, %H:%M') -%}
+  <time datetime="{{ value|iso_utc }}" data-local-time>{{ value|datetime(fmt) }} UTC</time>
+{%- endmacro %}

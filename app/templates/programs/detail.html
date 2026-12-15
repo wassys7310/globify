@@ -1,0 +1,298 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import verify_note, external_link, scholarship_card, source_flag, save_button, compare_link, uni_logo, country_code, level_pill with context %}
+{% from "macros/discover.html" import info_block, tab_bar, next_panel, record_status, guidance, hero_fact with context %}
+{% from "macros/ui.html" import breadcrumb, badge %}
+{% import "macros/deadlines.html" as dl with context %}
+{% import "macros/requirements.html" as req_ui with context %}
+{% block title %}{{ program.name }} · {{ university.name }}{% endblock %}
+{% block meta_description %}{{ program.name }} at {{ university.name }}, {{ university.country.name }}: requirements, tuition, intakes, deadlines, scholarships and official resources, with sources.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/hub.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/budget.css') }}">{% endblock %}
+{% from "macros/budget.html" import figure_list, approx with context %}
+
+{% macro requirement_table(rows, caption) -%}{{ req_ui.requirement_table(rows, caption, hub.compared) }}{%- endmacro %}
+
+{% set p = program %}
+{% set u = university %}
+{% set info = hub.info %}
+{% set tabs = [('overview', 'Overview', 'info'), ('requirements', 'Requirements', 'clipboard'), ('fees', 'Fees', 'wallet'), ('applying', 'Deadlines and applying', 'calendar'),
+               ('scholarships', 'Scholarships', 'award'), ('place', 'University and location', 'map-pin'), ('resources', 'Resources', 'link')] %}
+{% set upcoming = hub.deadlines|selectattr('deadline', 'ge', hub.today)|sort(attribute='deadline')|list %}
+
+{% block content %}
+<section class="hub-hero">
+  <div class="container">
+    {{ breadcrumb([("Home", url_for('main.index')), ("Programs", url_for('programs.index')), (p.name, None)]) }}
+    <div class="hub-hero-row">
+      <div class="hub-hero-text">
+        <p class="hub-kicker">{{ level_pill(p.degree_level) }} <span>{{ p.field }}{% if p.specialization %} · {{ p.specialization }}{% endif %}</span></p>
+        <h1 class="hub-name">{{ p.name }}</h1>
+        <div class="hub-hero-id">{{ uni_logo(u) }}
+          <p class="hub-place"><a href="{{ url_for('universities.detail', university_id=u.id) }}">{{ u.name }}</a>
+            <span>{{ country_code(u.country, 'flag-sm') }} {% if u.city %}{{ u.city }}, {% endif %}<a href="{{ url_for('main.country', slug=u.country.slug) }}">{{ u.country.name }}</a></span></p>
+          {{ source_flag(p) }}</div>
+        <div class="hub-hero-actions">
+          {% if p.application_url|safe_url %}<a class="btn btn-accent" href="{{ p.application_url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 15) }} Apply (official portal)<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+          <a class="btn {{ 'btn-secondary' if p.application_url|safe_url else 'btn-accent' }}" href="#requirements-title" data-open-panel>{{ icon('check', 15) }} Check requirements</a>
+          {{ save_button('program', p.id, with_label=True, name=p.name) }}
+          {{ compare_link('program', p, p.name, cls='btn btn-secondary', size=16) }}
+          {% if p.official_url|safe_url %}<a class="btn btn-ghost" href="{{ p.official_url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 15) }} Official website<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+        </div>
+      </div>
+      <span class="hub-art campus-{{ u.id % 4 }}" aria-hidden="true"></span>
+    </div>
+    <dl class="hub-strip">
+      {{ hero_fact('clock', 'Duration', p.duration_label) }}
+      {{ hero_fact('wallet', 'Tuition', p.verified_tuition|money ~ ' per year' if p.verified_tuition is not none else None) }}
+      {{ hero_fact('language', 'Language', p.language) }}
+      {{ hero_fact('calendar', 'Intake', hub.intakes|join(', ')) }}
+      {{ hero_fact('bell', 'Next deadline', upcoming[0].deadline|date if upcoming else None, 'Not verified yet') }}
+    </dl>
+  </div>
+</section>
+
+{{ tab_bar(tabs) }}
+
+<div class="container hub-layout">
+  <div class="hub-main">
+    {{ verify_note(p) }}
+
+    <div class="hub-panel" id="panel-overview" data-panel>
+    {% if hub.compared %}
+    <section class="hub-section" aria-labelledby="match-title">
+      <h2 class="hub-title" id="match-title">{{ icon('compass', 20) }} Your saved preferences</h2>
+      <p><strong>{{ hub.fits_confirmed }} of {{ hub.fits_checked }}</strong> of your saved preferences are confirmed by the listed information.</p>
+      <ul class="finder-checks">
+        {% for f in hub.fits %}
+          <li class="is-{{ {'yes': 'met', 'no': 'not_met'}.get(f.state, 'unknown') }}">{{ icon({'yes': 'check', 'no': 'x'}.get(f.state, 'help'), 14) }}
+            <span><strong>{{ f.label }}:</strong> {{ {'yes': 'Yes', 'no': 'No'}.get(f.state, 'Not known') }}{% if f.note %} <span class="text-muted">({{ f.note }})</span>{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="hub-note">A comparison with your saved preferences, not a prediction of admission. <a href="{{ url_for('finder.index') }}">Use the Study Abroad Finder</a> for more options.</p>
+    </section>
+    {% endif %}
+
+    <section class="hub-section" aria-labelledby="overview-title">
+      <h2 class="hub-title" id="overview-title">{{ icon('book', 20) }} Program overview</h2>
+      <p>{{ p.description or 'A description has not been added yet.' }}</p>
+    </section>
+
+    <section class="hub-section" aria-labelledby="facts-title">
+      <h2 class="hub-title" id="facts-title">{{ icon('info', 20) }} Quick facts</h2>
+      <dl class="hub-facts">
+        <div><dt>Degree</dt><dd>{{ p.degree_level }}</dd></div>
+        <div><dt>Field</dt><dd>{{ p.field }}</dd></div>
+        <div><dt>Specialization</dt><dd>{{ p.specialization or 'Not specified' }}</dd></div>
+        <div><dt>Duration</dt><dd>{{ p.duration_label or 'Not specified' }}</dd></div>
+        <div><dt>Language</dt><dd>{{ p.language or 'Not specified' }}</dd></div>
+        <div><dt>Study mode</dt><dd>{{ p.study_mode or 'Not specified' }}</dd></div>
+        <div><dt>Intake</dt><dd>{{ hub.intakes|join(', ') or 'Not specified' }}</dd></div>
+        <div><dt>Tuition</dt><dd>{% if p.verified_tuition is not none %}€{{ '{:,}'.format(p.verified_tuition) }} per year{% else %}Not specified{% endif %}</dd></div>
+        <div><dt>Location</dt><dd>{% if u.city %}{{ u.city }}, {% endif %}{{ u.country.name }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="hub-section" aria-labelledby="curriculum-title">
+      <h2 class="hub-title" id="curriculum-title">{{ icon('layers', 20) }} Curriculum and study content</h2>
+      {{ info_block(info.get('curriculum'), 'Curriculum information is not currently available.') }}
+    </section>
+
+    {{ next_panel(tabs, 'overview') }}
+    </div>
+
+    <div class="hub-panel" id="panel-requirements" data-panel>
+    <section class="hub-section" aria-labelledby="requirements-title">
+      <h2 class="hub-title" id="requirements-title">{{ icon('check', 20) }} Admission requirements</h2>
+      <p class="hub-note">Based on the currently listed requirements. This is not an admission decision and does not predict one.
+        {% if not hub.compared %}{% if current_user.is_authenticated %}Only student accounts can compare requirements with a profile.{% else %}<a href="{{ url_for('auth.login', next=request.path) }}">Sign in as a student</a> to compare them with your profile.{% endif %}{% endif %}</p>
+      {% if hub.specific_requirements or hub.general_requirements %}
+        <h3 class="hub-sub" id="req-glance-title">At a glance</h3>
+        {{ req_ui.overview(hub.requirement_groups, hub.compared, 'req-glance-title') }}
+        {{ req_ui.source_line(hub.requirement_sources) }}
+      {% else %}
+        <h3 class="hub-sub" id="req-glance-title">What to check</h3>
+        <p class="hub-note">Nothing is recorded for these yet. Look for each one on the official page.</p>
+        {{ req_ui.overview(hub.requirement_groups, hub.compared, 'req-glance-title') }}
+      {% endif %}
+      <h3 class="hub-sub">Program-specific requirements</h3>
+      {% if hub.specific_requirements %}{{ requirement_table(hub.specific_requirements, 'Program-specific requirements') }}
+      {% else %}<p class="hub-missing">{{ icon('info', 15) }} <span>Requirement information unavailable.</span></p>{% endif %}
+      <h3 class="hub-sub">General university requirements</h3>
+      {% if hub.general_requirements %}{{ requirement_table(hub.general_requirements, 'General university requirements') }}
+      {% else %}<p class="hub-missing">{{ icon('info', 15) }} <span>No university-wide requirements are listed for {{ u.name }}.</span></p>{% endif %}
+      {% set doc_rows = (hub.specific_requirements + hub.general_requirements)|selectattr('category', 'equalto', 'documents')|list %}
+      {% if hub.compared and doc_rows %}
+        <h3 class="hub-sub">Required documents and your documents</h3>
+        {{ req_ui.document_checklist(doc_rows) }}
+      {% endif %}
+      {% if hub.compared %}<p class="hub-cta-line"><a class="btn btn-secondary btn-sm" href="{{ url_for('student.requirements') }}">{{ icon('clipboard', 15) }} Open your requirement checker</a>
+        <span class="text-muted">Meeting every listed criterion does not guarantee admission.</span></p>{% endif %}
+      {% if p.requirements %}<div class="hub-note-box"><p><strong>General note:</strong> {{ p.requirements }}</p>
+        <p class="hub-source">{{ source_flag(p) }}{% if not p.is_verified %}<span>General note, not specific to this program.</span>{% endif %}</p></div>{% endif %}
+    </section>
+
+    {{ next_panel(tabs, 'requirements') }}
+    </div>
+
+    <div class="hub-panel" id="panel-fees" data-panel>
+    <section class="hub-section" aria-labelledby="tuition-title">
+      <h2 class="hub-title" id="tuition-title">{{ icon('wallet', 20) }} Tuition</h2>
+      {% if p.verified_tuition is not none %}
+        <dl class="hub-facts">
+          <div><dt>Amount</dt><dd>€{{ '{:,}'.format(p.verified_tuition) }}</dd></div>
+          <div><dt>Currency</dt><dd>EUR</dd></div>
+          <div><dt>Billing period</dt><dd>Per year</dd></div>
+        </dl>
+        <p class="hub-source">{{ source_flag(p) }}<span>Last verified {{ p.last_verified|date }}</span>
+          {% if p.official_url|safe_url %}<span>Source: {{ external_link(p.official_url, p.official_url|url_host) }}</span>{% endif %}</p>
+        <p class="hub-note">This is program-specific. Fees can differ by applicant group; the official page gives the details for yours.</p>
+      {% else %}
+        <p class="hub-missing">{{ icon('info', 15) }} <span>Tuition information is not currently available.</span></p>
+        {% if p.tuition_info %}<div class="hub-note-box"><p><strong>General note:</strong> {{ p.tuition_info }}</p><p class="hub-source">{{ source_flag(p) }}</p></div>{% endif %}
+      {% endif %}
+      {{ figure_list(cost_figures) }}
+      {% set tuition = estimate.lines|selectattr('name', 'equalto', 'tuition')|first %}
+      <h3 class="hub-sub">Estimated full-degree cost</h3>
+      {% if estimate.full.months and tuition.known %}
+        <dl class="hub-facts">
+          <div><dt>Tuition for {{ estimate.full.months }} months</dt><dd>{{ tuition.total|money(estimate.currency) }}</dd></div>
+          <div><dt>All known costs</dt><dd>{{ estimate.full.costs|money(estimate.currency) }}</dd></div>
+          <div><dt>Not included</dt><dd>{{ estimate.full.missing|join(', ') or 'Nothing essential' }}</dd></div>
+        </dl>
+        <p class="hub-note">Calculated from the listed duration and {{ 'amounts, some of which are not verified yet' if estimate.uses_unverified else 'verified amounts' }}. Your university may bill differently.</p>
+      {% else %}
+        <p class="hub-missing">{{ icon('info', 15) }} <span>Not available, because {{ 'no tuition amount is listed for this program' if estimate.full.months else 'the program duration is not listed' }}. Enter the fee from the official page in the planner to work it out.</span></p>
+      {% endif %}
+      <p class="hub-cta-line"><a class="btn btn-secondary btn-sm" href="{{ url_for('main.cost_calculator', program=p.id) }}">{{ icon('wallet', 15) }} Open Cost Planner</a>
+        <span class="text-muted">Estimate only. Actual costs vary.</span></p>
+    </section>
+
+    <section class="hub-section" aria-labelledby="other-costs-title">
+      <h2 class="hub-title" id="other-costs-title">{{ icon('wallet', 20) }} Other costs</h2>
+      {{ info_block(info.get('other_costs'), 'Additional program-specific costs are not currently available.') }}
+      <p>Living costs depend on the city and country. <a href="{{ url_for('main.country', slug=u.country.slug, _anchor='costs-title') }}">View country cost information</a></p>
+    </section>
+
+    {{ next_panel(tabs, 'fees') }}
+    </div>
+
+    <div class="hub-panel" id="panel-applying" data-panel>
+    <section class="hub-section" aria-labelledby="intakes-title">
+      <h2 class="hub-title" id="intakes-title">{{ icon('calendar', 20) }} Intakes and deadlines</h2>
+      <h3 class="hub-sub">Intakes</h3>
+      {% if hub.intakes %}<p>This program lists: <strong>{{ hub.intakes|join(', ') }}</strong>.</p>
+      {% else %}<p class="hub-missing">{{ icon('info', 15) }} <span>Intake information not currently available.</span></p>{% endif %}
+      {% if hub.university_deadlines %}<h3 class="hub-sub">Dates for the whole university</h3>
+      {{ dl.university_dates(hub.university_deadlines, hub.today) }}{% endif %}
+      <h3 class="hub-sub">Verified deadlines</h3>
+      {% if hub.deadlines %}
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Verified application deadlines"><table class="table hub-table">
+          <caption class="visually-hidden">Verified application deadlines</caption>
+          <thead><tr><th scope="col">Intake</th><th scope="col">Applicants</th><th scope="col">Deadline</th><th scope="col">Source</th></tr></thead>
+          <tbody>{% for d in hub.deadlines %}
+            <tr><th scope="row">{{ d.intake }}</th><td>{{ d.applicant_group or 'All applicants' }}</td>
+              <td>{{ d.deadline|date }}{% if d.deadline < hub.today %} {{ badge('Passed', 'neutral') }}{% endif %}{{ dl.date_notes(d) }}</td>
+              <td>{{ source_flag(d) }}<br><span class="text-muted text-sm">Last verified {{ d.last_verified|date }}</span>{% if d.official_url|safe_url %}<br>{{ external_link(d.official_url, 'Source') }}{% endif %}</td></tr>
+          {% endfor %}</tbody></table></div>
+      {% elif not hub.university_deadlines %}
+        <p class="hub-missing">{{ icon('info', 15) }} <span>Deadline information is not currently available.</span></p>
+        {% if p.application_url|safe_url %}<p>Check the <a href="{{ p.application_url|safe_url }}" target="_blank" rel="noopener noreferrer">official application portal</a>.</p>
+        {% elif p.official_url|safe_url %}<p>Check the <a href="{{ p.official_url|safe_url }}" target="_blank" rel="noopener noreferrer">official program page</a>.</p>{% endif %}
+      {% endif %}
+    </section>
+
+    <section class="hub-section" aria-labelledby="apply-title">
+      <h2 class="hub-title" id="apply-title">{{ icon('clipboard', 20) }} Applying</h2>
+      <h3 class="hub-sub">Program-specific procedure</h3>
+      {{ info_block(info.get('application'), 'The program-specific application procedure is not available yet.') }}
+      {% call guidance("General planning guidance") %}
+      <p class="hub-note">General steps for most applications, not this program's own procedure.</p>
+      <ol class="hub-steps">{% for title, text in hub.steps %}<li><strong>{{ title }}.</strong> {{ text }}</li>{% endfor %}</ol>
+      {% endcall %}
+      <p class="hub-cta-line">
+        {% if p.application_url|safe_url %}<a class="btn btn-primary btn-sm" href="{{ p.application_url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 15) }} Official application portal</a>{% endif %}
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('main.checklist') }}">{{ icon('check-square', 15) }} Application Checklist</a>
+        {% if current_user.is_authenticated and current_user.is_student %}
+          {% if tracked %}<a class="btn btn-ghost btn-sm" href="{{ url_for('student.application_detail', application_id=tracked.id) }}">{{ icon('check', 14) }} You are tracking this application</a>
+          {% else %}<form method="post" action="{{ url_for('student.application_create') }}" class="inline-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="program_id" value="{{ p.id }}"><button class="btn btn-ghost btn-sm" type="submit">{{ icon('plus', 14) }} Track this application</button></form>{% endif %}
+        {% endif %}</p>
+    </section>
+
+    {{ next_panel(tabs, 'applying') }}
+    </div>
+
+    <div class="hub-panel" id="panel-scholarships" data-panel>
+    <section class="hub-section" aria-labelledby="scholarships-title">
+      <h2 class="hub-title" id="scholarships-title">{{ icon('award', 20) }} Scholarships</h2>
+      <p class="hub-note">Potential scholarship opportunities. Eligibility is decided by each provider: review the official call.</p>
+      {% for scope, missing in [('Program-specific', 'No scholarships are listed for this program specifically.'),
+                                ('University-wide', 'No university-wide scholarships are listed for ' ~ u.name ~ '.'),
+                                ('Country-wide', 'No country-wide scholarships are listed for ' ~ u.country.name_in_sentence ~ '.')] %}
+        <h3 class="hub-sub">{{ scope }}{% if hub.scholarship_counts.get(scope) %} <span class="tag-count">{{ hub.scholarship_counts[scope] }}</span>{% endif %}</h3>
+        {% if hub.scholarships.get(scope) %}<div class="results-grid cols-2">{% for s in hub.scholarships[scope] %}{{ scholarship_card(s) }}{% endfor %}</div>
+        {% else %}<p class="hub-missing">{{ icon('info', 15) }} <span>{{ missing }}</span></p>{% endif %}
+      {% endfor %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('scholarships.index', country=u.country.slug) }}">Explore scholarships {{ icon('arrow-right', 14) }}</a>
+    </section>
+
+    {{ next_panel(tabs, 'scholarships') }}
+    </div>
+
+    <div class="hub-panel" id="panel-place" data-panel>
+    <section class="hub-section" aria-labelledby="university-title">
+      <h2 class="hub-title" id="university-title">{{ icon('university', 20) }} University</h2>
+      <p><strong>{{ u.name }}</strong>{% if u.city %}, {{ u.city }}{% endif %}</p>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('universities.detail', university_id=u.id) }}">Explore {{ u.name }} {{ icon('arrow-right', 14) }}</a>
+    </section>
+
+    <section class="hub-section" aria-labelledby="country-title">
+      <h2 class="hub-title" id="country-title">{{ icon('globe', 20) }} Studying in {{ u.country.name_in_sentence }}</h2>
+      <ul class="hub-next-grid">
+        <li><a href="{{ url_for('main.country', slug=u.country.slug) }}"><strong>Explore {{ u.country.name }}</strong><span>Country Intelligence</span></a></li>
+        <li><a href="{{ url_for('main.country', slug=u.country.slug, _anchor='costs-title') }}"><strong>Costs</strong><span>Country cost information</span></a></li>
+        <li><a href="{{ url_for('main.country', slug=u.country.slug, _anchor='visa-title') }}"><strong>Visa and residence</strong><span>{{ 'Country information available' if 'visa' in hub.country_topics else 'Official resources' }}</span></a></li>
+      </ul>
+    </section>
+
+    {{ next_panel(tabs, 'place') }}
+    </div>
+
+    <div class="hub-panel" id="panel-resources" data-panel>
+    <section class="hub-section" aria-labelledby="resources-title">
+      <h2 class="hub-title" id="resources-title">{{ icon('external', 20) }} Official resources</h2>
+      <div class="hub-grid">
+        <div class="hub-card"><h3 class="hub-links-title">Program page</h3>
+          {% if p.official_url|safe_url %}<ul class="link-list"><li>{{ external_link(p.official_url, p.official_url|url_host) }}</li></ul>
+          {% else %}<p class="hub-missing">{{ icon('info', 15) }} <span>Not specified</span></p>{% endif %}</div>
+        {% for category, links in hub.link_groups %}
+          <div class="hub-card"><h3 class="hub-links-title">{{ category }}</h3>
+            <ul class="link-list">{% for label, url in links %}<li>{{ external_link(url, label) }}</li>{% endfor %}</ul></div>
+        {% endfor %}
+      </div>
+      {% if not hub.link_groups %}<p class="hub-note">Admissions, application portal and handbook links have not been added yet.</p>{% endif %}
+    </section>
+
+    <section class="hub-section" aria-labelledby="related-title">
+      <h2 class="hub-title" id="related-title">{{ icon('link', 20) }} Related programs</h2>
+      <p class="hub-note">Other programs in {{ p.field }}. This is not a ranking.</p>
+      {% if hub.related %}
+        <ul class="hub-rows">{% for r in hub.related %}
+          <li class="hub-row"><div class="hub-row-main"><a class="hub-row-title" href="{{ url_for('programs.detail', program_id=r.id) }}">{{ r.name }}</a>
+            <span class="hub-row-sub">{{ r.university.name }} · {{ r.university.country.name }} · {{ r.degree_level }}</span></div></li>
+        {% endfor %}</ul>
+      {% else %}<p class="hub-missing">{{ icon('info', 15) }} <span>No other programs in this field are listed.</span></p>{% endif %}
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('programs.index', field=p.field) }}">All {{ p.field }} programs {{ icon('arrow-right', 14) }}</a>
+      <a class="report-link" href="{{ url_for('main.contact', topic='Report incorrect information', subject='Correction: ' ~ p.name) }}">{{ icon('alert', 14) }} Report incorrect information</a>
+    </section>
+
+    {{ next_panel(tabs, 'resources') }}
+    </div>
+  </div>
+
+  {{ record_status([
+    ('Admission requirements', hub.specific_requirements or hub.general_requirements, 'requirements'), ('Tuition fees', p.verified_tuition is not none, 'fees'),
+    ('Verified deadlines', hub.deadlines or hub.university_deadlines, 'applying'), ('Intakes', hub.intakes, 'applying'), ('Curriculum', info.get('curriculum'), 'overview'),
+    ('Scholarships', hub.scholarships.values()|select|list, 'scholarships'), ('Application link', p.application_url, 'applying'), ('Official program page', p.official_url, 'resources')],
+    p.official_url, 'Official program page') }}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/hub.js') }}" defer></script><script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

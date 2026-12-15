@@ -1,0 +1,62 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import discovery_header, program_card, filter_select, filter_group, filter_check, filter_panel, filter_chips, results_toolbar, tuition_filter with context %}
+{% from "macros/ui.html" import pagination, empty_state %}
+{% block title %}Programs{% endblock %}
+{% block meta_description %}Search degree programs by country, university, level, field, language, duration and intake.{% endblock %}
+{% block content %}
+<div data-live-root>
+{{ discovery_header("Find the right program", "Search degree programs by subject, university or city. Filter by level, language, duration and intake, and compare up to four side by side.", "Programs",
+                    filters.q, "Program, subject or university", "Search programs by name, subject or university",
+                    [('book', totals.programs, 'programs'), ('university', totals.universities, 'universities'), ('globe', totals.countries, 'countries')]) }}
+
+<section class="disco-body">
+  <div class="container catalog-layout">
+    {% call filter_panel('programs.index', active_filters, view) %}
+      {% call filter_group('study', 'Degree and field', [filters.level, filters.field, filters.specialization], open=True) %}
+        {{ filter_select('level', 'Degree level', options.levels|as_choices, filters.level, 'All levels') }}
+        {{ filter_select('field', 'Field of study', options.fields|as_choices, filters.field, 'All fields') }}
+        {% if options.specializations %}{{ filter_select('specialization', 'Specialization', options.specializations|as_choices, filters.specialization, 'Any specialization') }}{% endif %}
+      {% endcall %}
+      {% call filter_group('place', 'Location', [filters.country, filters.university], open=True) %}
+        {{ filter_select('country', 'Country', options.countries, filters.country, 'All countries', clears='university') }}
+        {{ filter_select('university', 'University', options.universities, filters.university or '', 'All universities') }}
+      {% endcall %}
+      {% call filter_group('teaching', 'Teaching and intake', [filters.language, filters.duration, filters.intake, filters.mode]) %}
+        {{ filter_select('language', 'Language of instruction', options.languages|as_choices, filters.language, 'Any language') }}
+        {{ filter_select('duration', 'Duration', options.durations|as_choices, filters.duration, 'Any duration') }}
+        {{ filter_select('intake', 'Intake', options.intakes|as_choices, filters.intake, 'Any intake') }}
+        {% if options.modes %}{{ filter_select('mode', 'Study mode', options.modes|as_choices, filters.mode, 'Any study mode') }}{% endif %}
+      {% endcall %}
+      {% call filter_group('cost', 'Tuition', [filters.min_tuition, filters.max_tuition]) %}
+        {{ tuition_filter(filters, options.has_verified_tuition, 'programs') }}
+      {% endcall %}
+      {% call filter_group('more', 'Scholarships and sources', [filters.scholarships, filters.verified]) %}
+        <fieldset class="filter-checks">
+          <legend class="form-label">Show only</legend>
+          {{ filter_check('scholarships', 'Program or university scholarships listed', filters.scholarships) }}
+          {{ filter_check('verified', 'Verified information only', filters.verified) }}
+        </fieldset>
+      {% endcall %}
+    {% endcall %}
+
+    <div class="results" data-live-results>
+      <h2 class="visually-hidden">Programs</h2>
+      <div class="results-swap" data-live="results">
+        {{ results_toolbar(page, 'programs.index', view, options.sorts, filters.sort, 'programs', active_filters, default_sort='relevance' if filters.q else 'name') }}
+        {{ filter_chips(chips, url_for('programs.index')) }}
+        {% if page.items %}
+          <div class="results-{{ view }}">
+            {% for p in page.items %}{{ program_card(p, view, has_scholarships=p.id in scholarship_program_ids, facts=facts.get(p.id)) }}{% endfor %}
+          </div>
+          {{ pagination(page, 'programs.index') }}
+        {% else %}
+          <div class="card">{{ empty_state('No programs match these filters', 'Try a broader field or remove the duration or intake filter.', 'search', 'Clear filters', url_for('programs.index')) }}</div>
+        {% endif %}
+      </div>
+      <p class="catalog-disclaimer">{{ icon('info', 16) }} Program details change each intake. Always confirm requirements, fees and deadlines on the official program page.</p>
+    </div>
+  </div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

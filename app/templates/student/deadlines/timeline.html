@@ -1,0 +1,44 @@
+{% extends "student/deadlines/_base.html" %}
+{% import "macros/deadlines.html" as dl with context %}
+{% from "macros/ui.html" import breadcrumb, badge, empty_state %}
+{% from "macros/catalog.html" import external_link %}
+{% block title %}Timeline: {{ item.target_name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Deadline Center', url_for('student.deadlines')), ('Timelines', url_for('student.deadline_timelines')), (item.target_name, None)]) }}{% endblock %}
+{% block page_title %}Preparation timeline{% endblock %}
+{% block page_subtitle %}{{ item.context }}{% endblock %}
+{% block content %}
+{% if plan is none %}
+  <section class="dashboard-card">{{ empty_state('No timeline for this date', 'A timeline needs a verified, current application deadline that has not passed and an application you have not sent yet.', 'map', 'Back to timelines', url_for('student.deadline_timelines')) }}</section>
+{% else %}
+<section class="dashboard-card"><div class="dl-hero">
+  {{ dl.date_tile(item) }}
+  <div><h2 class="card-title">{{ item.title }}: {{ item.date|date }}</h2>
+    <p class="dl-meta">{{ dl.nature(item) }}<span>{{ item.when }}</span><span>Last verified {{ item.record.last_verified|date }}</span>{{ external_link(item.record.official_url, 'Source') }}</p></div></div>
+</section>
+{% if plan.outdated %}
+  {% set n = plan.outdated|length %}
+  <div class="alert alert-warning" role="status">{{ icon('alert') }}<div><strong>The official deadline has changed.</strong><p>{{ n }} step{{ ' in your plan still uses' if n == 1 else 's in your plan still use' }} the earlier date.</p>
+    <form method="post" action="{{ url_for('student.deadline_timeline_update', source=item.source, item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary btn-sm" type="submit">Update recommended dates</button></form></div></div>
+{% endif %}
+<form method="post" class="dashboard-card" action="{{ url_for('student.deadline_timeline', source=item.source, item_id=item.id) }}" aria-labelledby="steps-title">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2 class="card-title" id="steps-title">Recommended steps</h2>
+  <p class="dl-note">{{ icon('sparkle', 16) }} <span><strong>These dates are recommendations, not official dates.</strong> They are counted from the official deadline above.
+    {%- if plan.compressed %} Less than 90 days are left, so the steps are closer together than usual.{% endif %} Check the official page for what is really required.</span></p>
+  {% set before = plan.suggestions|selectattr('step.days', 'ge', 0)|list %}
+  {% set after = plan.suggestions|selectattr('step.days', 'lt', 0)|list %}
+  <ol class="dl-steps">
+    {% for s in before + [none] + after %}
+      {% if s is none %}<li class="dl-step is-deadline"><span class="dl-step-mark">{{ icon('calendar', 14) }}</span><div><strong>{{ item.date|date }}: official deadline</strong></div></li>
+      {% elif s.task %}<li class="dl-step{% if s.task.is_done %} is-done{% endif %}"><span class="dl-step-mark">{{ icon('check', 14) }}</span>
+        <div><strong>{{ s.step.title }}</strong><span class="dl-context">{{ s.task.due_date|date if s.task.due_date else 'No date' }} · {{ 'Recommended date' if s.task.anchor_date else 'Your own date' }}</span><p>{{ s.step.advice }}</p></div>
+        <span class="dl-side">{{ badge('Done' if s.task.is_done else 'In your plan', 'success' if s.task.is_done else 'info') }}</span></li>
+      {% else %}<li class="dl-step"><input type="checkbox" id="step-{{ s.step.key }}" name="steps" value="{{ s.step.key }}" checked>
+        <div><label for="step-{{ s.step.key }}">{{ s.step.title }}</label><span class="dl-context">{{ s.date|date }} · Recommended date</span><p>{{ s.step.advice }}</p></div></li>{% endif %}
+    {% endfor %}
+  </ol>
+  {% if plan.to_add %}<div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('student.deadline_timelines') }}">Cancel</a><button class="btn btn-primary" type="submit">Add chosen steps to my reminders</button></div>
+  {% else %}<p class="card-text">Every step is in your plan. <a href="{{ url_for('student.deadline_reminders') }}">Open my reminders</a></p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

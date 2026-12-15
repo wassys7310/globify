@@ -1,0 +1,55 @@
+{% extends "layouts/dashboard.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import empty_state, pagination, badge %}
+{% from "macros/catalog.html" import external_link %}
+{% block title %}Visa Center{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deadlines.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/visa.css') }}">{% endblock %}
+{% block page_title %}Visa Center{% endblock %}
+{% block page_subtitle %}Visa information by destination, category and nationality. Every record has its own source and verification.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('admin.visa_preview') }}">{{ icon('eye', 16) }} Student preview</a>{% endblock %}
+{% macro action(r, item, status, label) %}
+  <form method="post" action="{{ url_for('admin.visa_status', key=r.key, item_id=item.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ status }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="btn btn-ghost btn-sm" type="submit">{{ label }}<span class="visually-hidden">: {{ item.name }}</span></button></form>
+{% endmacro %}
+{% block content %}
+<nav class="tabs" aria-label="Visa records">
+  {% for key, label in views.items() %}
+    <a class="tab{% if key == view %} is-active{% endif %}" href="{{ url_for('admin.visa_center', view=key) }}" {% if key == view %}aria-current="page"{% endif %}>{{ label }} <span class="tab-count">{{ counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+<div class="visa-admin-add"><span>Add:</span>{% for r in resources %}<a class="btn btn-secondary btn-sm" href="{{ url_for(r.endpoint('new')) }}">{{ icon('plus', 14) }} {{ r.singular|capitalize }}</a>{% endfor %}</div>
+{% if view == 'coverage' %}
+<section class="dashboard-card" aria-label="Nationality coverage">
+  {% if rows %}<div class="table-wrap" tabindex="0" role="region" aria-label="Nationality coverage"><table class="table dl-table visa-admin-table">
+    <thead><tr><th scope="col">Nationality and visa</th><th scope="col">Result</th><th scope="col">Records</th><th scope="col">Verified</th><th scope="col">Documents</th><th scope="col">Sections without information</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{% for route, guide, preview in rows %}{% set n = guide.trust_counts %}
+      <tr><td class="cell-main"><a href="{{ url_for('admin.visa_routes_edit', item_id=route.id) }}">{{ route.nationality.demonym }}</a><br><span class="text-muted text-sm">{{ route.category.full_name }}</span></td>
+        <td>{{ route.needed_label }}</td><td>{{ guide.records|length }}</td><td>{{ n.verified + n.review }}</td><td>{{ guide.documents|length }}</td>
+        <td class="visa-gaps">{% set gaps = [] %}{% if guide.is_ready %}{% for key, label in section_labels.items() if key != 'link' and not guide.section(key) %}{% set _ = gaps.append(label) %}{% endfor %}{{ gaps|join(', ') or 'None' }}{% else %}Not shown to students{% endif %}</td>
+        <td class="cell-actions"><a class="btn btn-ghost btn-sm" href="{{ preview }}">Preview<span class="visually-hidden">: {{ route.name }}</span></a></td></tr>{% endfor %}</tbody></table></div>
+    {{ pagination(page, 'admin.visa_center') }}
+  {% else %}{{ empty_state('No nationality routes yet', 'Add a visa category first, then a route for each nationality you have checked.', 'users') }}{% endif %}
+</section>
+{% else %}
+<section class="dashboard-card" aria-label="{{ views[view] }}">
+  {% if rows %}<div class="table-wrap" tabindex="0" role="region" aria-label="Visa records"><table class="table dl-table visa-admin-table">
+    <thead><tr><th scope="col">Record</th><th scope="col">Applies to</th><th scope="col">State</th><th scope="col">Source</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>{% for r, item, preview in rows %}
+      <tr><td class="cell-main"><a href="{{ url_for(r.endpoint('edit'), item_id=item.id) }}">{{ item.title if item.title is defined else item.name }}</a><br><span class="text-muted text-sm">{{ r.singular|capitalize }}{% if item.category is defined %} · {{ item.category.full_name }}{% endif %}</span></td>
+        <td class="visa-who">{% if item.applies_to is defined %}{{ item.applies_to }}{% elif item.nationality is defined %}{{ item.nationality.demonym }} nationals{% else %}Category{% endif %}</td>
+        <td>{{ badge('Inactive', 'neutral') if item.record_status == 'inactive' else v.trust(item) }}{% if item.is_verified %}<br><span class="text-muted text-sm">{{ item.last_verified|date }}</span>{% endif %}{% if item.next_review %}<br><span class="text-muted text-sm">Next review {{ item.next_review|date }}</span>{% endif %}</td>
+        <td>{% if item.official_url|safe_url %}{{ external_link(item.official_url) }}{% else %}<span class="text-muted">Missing</span>{% endif %}</td>
+        <td class="cell-actions">
+          {% if item.record_status != 'inactive' and item.official_url %}<form method="post" action="{{ url_for(r.endpoint('verify'), item_id=item.id) }}" data-confirm="Confirm that you compared '{{ item.name }}' with the official page today and that it is correct." data-confirm-title="Mark as verified?" data-confirm-label="Mark as verified">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="btn btn-ghost btn-sm" type="submit">Verify<span class="visually-hidden">: {{ item.name }}</span></button></form>{% endif %}
+          {% if item.record_status == 'active' %}{{ action(r, item, 'outdated', 'Mark outdated') }}{% endif %}
+          {% if item.record_status == 'inactive' %}{{ action(r, item, 'active', 'Activate') }}{% else %}{{ action(r, item, 'inactive', 'Disable') }}{% endif %}
+          <a class="icon-btn" href="{{ preview }}" aria-label="Preview {{ item.name }}" title="Student preview">{{ icon('eye', 16) }}</a>
+          <a class="icon-btn" href="{{ url_for(r.endpoint('edit'), item_id=item.id) }}" aria-label="Edit {{ item.name }}" title="Edit">{{ icon('edit', 16) }}</a></td></tr>{% endfor %}</tbody></table></div>
+    {{ pagination(page, 'admin.visa_center') }}
+  {% else %}{{ empty_state('No records here', None, 'shield') }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

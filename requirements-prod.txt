@@ -1,0 +1,6 @@
+# Production server: pip install -r requirements-prod.txt
+-r requirements.txt
+# PostgreSQL driver (binary wheels; no compiler needed)
+psycopg[binary]>=3.2,<4
+# Production WSGI server (Linux/macOS; on Windows use the development server only for local work)
+gunicorn>=23.0,<28

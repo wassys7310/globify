@@ -1,0 +1,65 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/catalog.html" import university_card, program_card, scholarship_card, filter_select, filter_panel, results_toolbar with context %}
+{% from "macros/ui.html" import pagination, empty_state %}
+{% set noun = {'university': 'universities', 'program': 'programs', 'scholarship': 'scholarships'}[kind] %}
+{% block title %}{{ noun|capitalize }}{% endblock %}
+{% block page_title %}{{ noun|capitalize }}{% endblock %}
+{% block page_subtitle %}Search and save {{ noun }} to your shortlist.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.shortlist', tab=kind) }}">{{ icon('bookmark', 16) }} My shortlist</a>{% endblock %}
+{% block content %}
+<div class="catalog-layout in-app" data-live-root>
+  {% call filter_panel(endpoint, active_filters, view) %}
+    {% if has_preferences %}
+      <label class="choice pref-toggle">
+        <input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %} data-autosubmit-check>
+        <span><strong>Match my preferences</strong><span class="form-help">From your profile{% if profile.preferred_country_list %}: {{ profile.preferred_country_list|join(', ') }}{% endif %}{% if kind == 'program' and profile.preferred_degree %} · {{ profile.preferred_degree }}{% endif %}</span></span>
+      </label>
+    {% else %}
+      <p class="filters-note">{{ icon('info', 14) }} <span>Add preferred countries and fields to your <a href="{{ url_for('student.profile_step', step=7) }}">profile</a> to filter by them in one click.</span></p>
+    {% endif %}
+    <div class="form-group">
+      <label class="form-label" for="f-q">Search</label>
+      <input class="input input-sm" type="search" id="f-q" name="q" value="{{ filters.q }}" maxlength="100" data-live-typing>
+    </div>
+    {% if kind == 'university' %}
+      {{ filter_select('country', 'Country', options.countries, filters.country, 'All countries', clears='city') }}
+      {{ filter_select('city', 'City', options.cities|as_choices, filters.city, 'All cities') }}
+      {{ filter_select('level', 'Degree level', options.levels|as_choices, filters.level, 'All levels') }}
+      {{ filter_select('area', 'Study area', options.areas|as_choices, filters.area, 'All study areas') }}
+    {% elif kind == 'program' %}
+      {{ filter_select('country', 'Country', options.countries, filters.country, 'All countries', clears='university') }}
+      {{ filter_select('university', 'University', options.universities, filters.university or '', 'All universities') }}
+      {{ filter_select('level', 'Degree level', options.levels|as_choices, filters.level, 'All levels') }}
+      {{ filter_select('field', 'Field of study', options.fields|as_choices, filters.field, 'All fields') }}
+      {{ filter_select('language', 'Language', options.languages|as_choices, filters.language, 'Any language') }}
+      {{ filter_select('duration', 'Duration', options.durations|as_choices, filters.duration, 'Any duration') }}
+      {{ filter_select('intake', 'Intake', options.intakes|as_choices, filters.intake, 'Any intake') }}
+    {% else %}
+      {{ filter_select('country', 'Study country', options.countries, filters.country, 'All countries') }}
+      {{ filter_select('level', 'Degree level', options.levels|as_choices, filters.level, 'All levels') }}
+      {{ filter_select('field', 'Field of study', options.fields|as_choices, filters.field, 'All fields') }}
+      {{ filter_select('funding', 'Funding type', options.fundings|as_choices, filters.funding, 'Any funding type') }}
+      {{ filter_select('status', 'Status', options.statuses|as_choices, filters.status, 'Any status') }}
+    {% endif %}
+  {% endcall %}
+
+  <div class="results" data-live-results>
+    <h2 class="visually-hidden">{{ noun|capitalize }}</h2>
+    <div class="results-swap" data-live="results">
+    {{ results_toolbar(page, endpoint, view, options.sorts, filters.sort, noun, active_filters, default_sort='relevance' if kind == 'program' and filters.q else 'name') }}
+    {% if page.items %}
+      <div class="results-{{ view }}">
+        {% for item in page.items %}
+          {% if kind == 'university' %}{{ university_card(item, view, facts=facts.get(item.id)) }}{% elif kind == 'program' %}{{ program_card(item, view, facts=facts.get(item.id)) }}{% else %}{{ scholarship_card(item, view, facts=facts.get(item.id), match=matches.get(item.id)) }}{% endif %}
+        {% endfor %}
+      </div>
+      {{ pagination(page, endpoint) }}
+    {% else %}
+      <div class="dashboard-card">{{ empty_state('No ' ~ noun ~ ' match these filters', 'Try removing a filter' ~ (' or turning off "Match my preferences"' if mine else '') ~ '.', 'search', 'Clear filters', url_for(endpoint)) }}</div>
+    {% endif %}
+    </div>
+    <p class="catalog-disclaimer">{{ icon('info', 16) }} Records marked "Demo data" are examples. Confirm details on the official source before you apply.</p>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

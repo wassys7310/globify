@@ -1,0 +1,81 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state, stat_card %}
+{% from "macros/budget.html" import verdict, details, approx with context %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}Budget planner{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/budget.css') }}">{% endblock %}
+{% block page_title %}Budget planner{% endblock %}
+{% block page_subtitle %}Your saved plans, confirmed funding and what is still to be paid.{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-secondary" href="{{ url_for('main.cost_compare') }}">{{ icon('columns', 16) }} Compare countries</a>
+  <a class="btn btn-primary" href="{{ url_for('main.cost_calculator') }}">{{ icon('plus', 16) }} New plan</a>
+{% endblock %}
+{% block content %}
+{% if not plan %}
+  <section class="dashboard-card">{{ empty_state('No budget plans yet', 'Choose a country, university or program in the planner, add your budget and save the result here.', 'wallet', 'Open the planner', url_for('main.cost_calculator')) }}</section>
+{% else %}
+  {% if plans|length > 1 %}
+  <nav class="tabs" aria-label="Saved budget plans">
+    {% for p in plans %}<a class="tab{% if p.id == plan.id %} is-active{% endif %}" href="{{ url_for('student.budget_plan', plan_id=p.id) }}" {% if p.id == plan.id %}aria-current="page"{% endif %}>{{ p.name|truncate(40) }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+  <section class="dashboard-card plan-head" aria-labelledby="plan-title">
+    <div>
+      <h2 class="card-title" id="plan-title">{{ plan.name }}</h2>
+      <p class="text-muted text-sm">
+        {%- if plan.program %}<a href="{{ url_for('programs.detail', program_id=plan.program_id) }}">{{ plan.program.name }}</a> · {% endif %}
+        {%- if plan.university %}<a href="{{ url_for('universities.detail', university_id=plan.university_id) }}">{{ plan.university.name }}</a> · {% endif %}
+        {%- if plan.country %}<a href="{{ url_for('main.country', slug=plan.country.slug) }}">{{ plan.country.name }}</a>{% else %}No destination chosen{% endif %}
+        {%- if r.full.months %} · {{ r.full.months }} months{% endif %} · saved {{ plan.updated_at|time_ago }}</p>
+    </div>
+    <div class="plan-actions">
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('student.budget_edit', plan_id=plan.id) }}">{{ icon('sliders', 14) }} Adjust figures</a>
+      <form method="post" action="{{ url_for('student.budget_delete', plan_id=plan.id) }}" data-confirm="Delete the plan '{{ plan.name }}'? This can't be undone." data-confirm-title="Delete plan?" data-confirm-label="Delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">{{ icon('trash', 14) }} Delete</button></form>
+    </div>
+  </section>
+
+  {% set h = r.horizon %}
+  {% set scope = 'full degree' if r.full.months else 'first year' %}
+  <section class="dashboard-card" aria-labelledby="spend-title">
+    <h2 class="card-title" id="spend-title">Where your money goes</h2>
+    {{ su.spending(r) }}
+    <dl class="su-money">
+      <div><dt>Confirmed scholarships</dt><dd>{{ h.funding|money(r.currency) }}<small>Only awards in your records</small></dd></div>
+      <div><dt>Your budget, {{ scope }}</dt><dd>{{ h.budget|money(r.currency) if h.budget is not none else 'Not set' }}{% if plan.budget_amount is not none %}<small>From {{ plan.budget_amount|money(plan.budget_currency) }}{{ ' per year' if plan.budget_period == 'year' else ' in total' }}</small>{% endif %}</dd></div>
+      <div><dt>Already paid</dt><dd>{{ plan.paid_amount|money(r.currency) if plan.paid_amount else 'Nothing recorded' }}<small>Actual payments you recorded</small></dd></div>
+      <div><dt>Estimated remaining expenses, {{ scope }}</dt><dd>{{ r.remaining|money(r.currency) }}<small>After scholarships{{ ' and payments' if plan.paid_amount }}</small></dd></div>
+    </dl>
+    <p class="su-basis-key"><span><span class="su-basis is-entered">Your estimate</span> a figure you typed</span><span><span class="su-basis is-verified">Official, verified</span> checked against the official source</span><span><span class="su-basis is-unverified">Official, not verified</span> has an official source, not checked yet</span></p>
+    {% if h.missing %}<p class="calc-missing">{{ icon('info', 15) }} <span>Incomplete: {{ h.missing|join(', ') }} missing. The real total is higher.</span></p>{% endif %}
+  </section>
+  <div class="verdict-row">{{ verdict(r, r.first_year, 'First year') }}{{ verdict(r, r.full, 'Full degree') }}</div>
+  {{ details(r, possible) }}
+  <p class="calc-disclaimer">{{ icon('info', 15) }} Estimate only. Actual costs vary. Results are recalculated with the latest listed figures and exchange rates each time you open this page.</p>
+{% endif %}
+
+<section class="dashboard-card" aria-labelledby="awards-title">
+  <div class="card-head"><h2 class="card-title" id="awards-title">My scholarships</h2>
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('student.budget_award_new') }}">{{ icon('plus', 14) }} Record a scholarship</a></div>
+  {% if awards %}
+    <ul class="award-list">
+      {% for a in awards %}
+        <li>
+          <div><strong>{{ a.title }}</strong> {{ badge('Awarded ' ~ a.awarded_on|date if a.is_awarded else 'Applied, not counted', 'success' if a.is_awarded else 'neutral') }}
+            <p class="text-muted text-sm">{{ a.scope_label }}
+              {%- if a.tuition_percent %} · {{ 'Full tuition waiver' if a.tuition_percent >= 100 else '%g%% tuition waiver'|format(a.tuition_percent) }}{% endif %}
+              {%- if a.tuition_amount %} · {{ a.tuition_amount|money(a.currency) }} off tuition per year{% endif %}
+              {%- if a.grant_amount %} · {{ a.grant_amount|money(a.currency) }} grant {{ a.GRANT_PERIODS.get(a.grant_period, '') }}{% endif %}
+              {%- if a.stipend_monthly %} · {{ a.stipend_monthly|money(a.currency) }} stipend per month{% endif %}
+              {%- if a.covers_months %} · {{ a.covers_months }} months{% endif %}</p></div>
+          <div class="plan-actions">
+            <a class="icon-btn" href="{{ url_for('student.budget_award_edit', award_id=a.id) }}" aria-label="Edit {{ a.title }}" title="Edit">{{ icon('edit', 16) }}</a>
+            <form method="post" action="{{ url_for('student.budget_award_delete', award_id=a.id) }}" data-confirm="Remove '{{ a.title }}' from your records?" data-confirm-title="Remove scholarship?" data-confirm-label="Remove">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-btn" type="submit" aria-label="Remove {{ a.title }}" title="Remove">{{ icon('trash', 16) }}</button></form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}<p class="card-text">Record scholarships you have applied for or been awarded. Only awarded ones reduce your costs.</p>{% endif %}
+</section>
+{% endblock %}

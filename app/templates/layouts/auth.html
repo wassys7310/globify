@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block body_class %}auth-page{% endblock %}
+{% block layout %}
+<div class="auth-shell">
+  <aside class="auth-aside" aria-label="About {{ app_name }}">
+    <a class="brand brand-light" href="{{ url_for('main.index') }}">
+      {% include "partials/_brand_mark.html" %}{{ app_name }}
+    </a>
+    <div class="auth-aside-body">
+      <p class="auth-aside-title">{{ app_tagline }}</p>
+      <ul class="auth-points">
+        <li>{{ icon('compass') }}<span>Explore destinations, universities and programs side by side.</span></li>
+        <li>{{ icon('clipboard') }}<span>Keep applications, documents and deadlines in one place.</span></li>
+        <li>{{ icon('users') }}<span>Get guidance from experienced study-abroad experts.</span></li>
+      </ul>
+    </div>
+    <p class="auth-aside-note">{{ app_name }} provides guidance and information. Admission, visa and scholarship decisions are made by universities, governments and providers.</p>
+  </aside>
+  <main id="main" class="auth-main" tabindex="-1">
+    <div class="auth-card">{% block content %}{% endblock %}</div>
+    {% include "partials/_credit.html" %}
+  </main>
+</div>
+{% endblock %}

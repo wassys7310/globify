@@ -1,0 +1,18 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}{{ topic.title }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('Living guide', None)]) }}{% endblock %}
+{% block page_title %}{{ topic.title }}{% endblock %}
+{% block page_subtitle %}{{ plan.place }}{% if plan.university %} · {{ plan.university.name }}{% endif %}{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+<nav class="ar-topic-nav" aria-label="Living guide">{% for key in plain_topics %}<a href="{{ url_for('student.arrival_guide', plan_id=plan.id, key=key) }}"{% if key == topic.key %} class="is-active" aria-current="page"{% endif %}>{{ topics[key][0] }}</a>{% endfor %}</nav>
+{% include "student/arrival/_topic.html" %}
+{{ a.saved(plan, topic.key, form, 'Your saved links', {'community': 'Save societies, groups and events you found on official pages of your university.', 'transport': 'Save timetables, ticket pages or your route.', 'work': 'Save job boards or your career service.'}.get(topic.key, '')) }}
+{% endblock %}

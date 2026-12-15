@@ -1,0 +1,37 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge %}
+{% from "macros/admin.html" import filter_bar, select_filter with context %}
+{% block title %}Users{% endblock %}
+{% block page_title %}Users{% endblock %}
+{% block page_subtitle %}{{ page.total }} account{{ '' if page.total == 1 else 's' }}. Deactivate accounts instead of deleting them, so their history is kept.{% endblock %}
+{% block page_actions %}
+  <a class="btn btn-secondary" href="{{ url_for('admin.users', format='csv', **request.args.to_dict()) }}">{{ icon('download', 16) }} CSV</a>
+  <a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">{{ icon('plus', 16) }} New user</a>
+{% endblock %}
+{% block content %}
+{% call filter_bar('admin.users', q, 'Name or email') %}
+  {{ select_filter('role', 'Role', roles.items(), role, 'All roles') }}
+  {{ select_filter('state', 'Status', [('active', 'Active'), ('inactive', 'Deactivated')], state, 'Any status') }}
+{% endcall %}
+<section class="dashboard-card">
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Joined</th><th scope="col">Last sign-in</th></tr></thead>
+      <tbody>
+        {% for u in page.items %}
+          <tr>
+            <td class="cell-main"><div class="cell-person"><span class="avatar" aria-hidden="true">{{ u.initials }}</span><div><a href="{{ url_for('admin.user_edit', user_id=u.id) }}"><strong>{{ u.full_name }}</strong></a><span class="list-meta">{{ u.email }}</span></div></div></td>
+            <td>{{ badge(u.role|capitalize, 'info' if u.role == 'admin' else 'neutral') }}{% if u.is_demo %} {{ badge('Demo', 'warning') }}{% endif %}</td>
+            <td>{{ badge('Active', 'success') if u.is_active_account else badge('Deactivated', 'danger') }}</td>
+            <td class="nowrap">{{ u.created_at|date }}</td>
+            <td class="nowrap">{{ u.last_login_at|time_ago if u.last_login_at else 'Never' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.users') }}
+  {% else %}{{ empty_state('No users match these filters.', None, 'users') }}{% endif %}
+</section>
+{% endblock %}

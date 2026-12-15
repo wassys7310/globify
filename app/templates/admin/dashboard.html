@@ -1,0 +1,117 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state, progress_bar %}
+{% from "macros/admin.html" import bar_list, column_chart, kpi, donut, meter, activity_feed, section_head %}
+{% block title %}Admin dashboard{% endblock %}
+{% block page_header %}{% endblock %}
+{% block content %}
+{% set attention = [
+  (stats.pending_documents, 'document' ~ ('' if stats.pending_documents == 1 else 's') ~ ' waiting for review', url_for('admin.documents', status='pending_review'), 'folder'),
+  (stats.appointment_requests, 'appointment request' ~ ('' if stats.appointment_requests == 1 else 's'), url_for('admin.appointments', status='requested'), 'calendar'),
+  (stats.unassigned, 'active student' ~ ('' if stats.unassigned == 1 else 's') ~ ' without an expert', url_for('admin.students', expert='none', state='active'), 'users'),
+  (stats.new_contact, 'new contact message' ~ ('' if stats.new_contact == 1 else 's'), url_for('admin.contact_messages', status='new'), 'mail'),
+] | selectattr(0) | list %}
+<section class="ws-hero" aria-labelledby="ws-hero-title">
+  <div class="ws-hero-text">
+    <p class="ws-eyebrow">{{ icon('shield', 14) }} Administration</p>
+    <h1 id="ws-hero-title" class="ws-title">Welcome back, {{ current_user.first_name }}</h1>
+    <p class="ws-sub">Platform activity and what needs attention. Every figure is a live count from the database.</p>
+  </div>
+  <div class="ws-hero-side">
+    {% if attention %}
+      <p class="ws-attn-title">Needs attention</p>
+      <ul class="ws-attn">
+        {% for count, text, href, icon_name in attention %}
+          <li><a href="{{ href }}">{{ icon(icon_name, 14) }}<strong>{{ count }}</strong> {{ text }}</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="ws-attn-clear">{{ icon('check', 16) }} Nothing is waiting for you.</p>
+    {% endif %}
+  </div>
+</section>
+
+<div class="kpi-grid" role="list" aria-label="Key figures">
+  <div role="listitem">{{ kpi('Students', kpis.students, 'graduation', url_for('admin.students', state='active'), 'Active accounts', 'blue') }}</div>
+  <div role="listitem">{{ kpi('Universities', kpis.universities, 'university', url_for('admin.universities'), kpis.countries ~ ' countries', 'teal') }}</div>
+  <div role="listitem">{{ kpi('Programs', kpis.programs, 'book', url_for('admin.programs'), 'In the catalogue', 'violet') }}</div>
+  <div role="listitem">{{ kpi('Scholarships', kpis.scholarships, 'award', url_for('admin.scholarships'), 'In the catalogue', 'amber') }}</div>
+  <div role="listitem">{{ kpi('Active applications', kpis.active_applications, 'clipboard', url_for('admin.applications'), 'Not yet decided or withdrawn', 'blue') }}</div>
+  <div role="listitem">{{ kpi('Pending reviews', kpis.pending_documents, 'file-check', url_for('admin.documents', status='pending_review'), 'Documents to check', 'rose' if kpis.pending_documents else 'teal') }}</div>
+  <div role="listitem">{{ kpi('Experts', kpis.experts, 'user', url_for('admin.experts'), 'Active accounts', 'violet') }}</div>
+  <div role="listitem">{{ kpi('Countries', kpis.countries, 'globe', url_for('admin.countries'), 'Study destinations', 'teal') }}</div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="dashboard-card span-2" aria-labelledby="reg-title">
+    {{ section_head('New students per month', 'reg-title', 'Analytics', url_for('admin.analytics_page'), 'Last 12 months') }}
+    {% if monthly|map(attribute=1)|sum %}{{ column_chart(monthly, 'New student registrations per month', '') }}
+    {% else %}{{ empty_state('No student registrations in the last 12 months.', None, 'chart') }}{% endif %}
+  </section>
+  <section class="dashboard-card" aria-labelledby="stage-title">
+    {{ section_head('Applications by stage', 'stage-title', 'All', url_for('admin.applications')) }}
+    {{ donut(by_status_stages, 'Applications by stage', 'No applications tracked yet.', 'applications') }}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="cat-title">
+    {{ section_head('Catalogue completeness', 'cat-title', 'Details', url_for('admin.catalogue_data')) }}
+    <ul class="complete-list">
+      {% for c in completeness %}
+        <li>
+          <div class="complete-row"><a href="{{ url_for(c.endpoint) }}">{{ c.label }}</a><span class="text-sm text-muted">{{ c.verified }} of {{ c.total }} verified</span></div>
+          {% if c.total %}{{ meter(c.average, 'Average completeness of ' ~ c.label|lower) }}{% else %}<span class="text-sm text-muted">None yet</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="card-footnote">Average share of key fields filled in, verification included. Unverified records are shown to visitors as demo data.</p>
+  </section>
+  <section class="dashboard-card" aria-labelledby="country-title">
+    {{ section_head('Applications by destination', 'country-title') }}
+    {{ bar_list(by_country, 'Applications by destination country', 'No applications yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="load-title">
+    {{ section_head('Students per expert', 'load-title', 'Experts', url_for('admin.experts')) }}
+    {{ bar_list(load, 'Assigned students per expert', 'No experts yet.') }}
+  </section>
+
+  <section class="dashboard-card span-2" aria-labelledby="log-title">
+    {{ section_head('Recent activity', 'log-title', 'Activity log', url_for('admin.audit_logs')) }}
+    {{ activity_feed(activity) }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="quick-title">
+    {{ section_head('Quick actions', 'quick-title') }}
+    <div class="quick-actions">
+      <a class="quick-action" href="{{ url_for('admin.universities_new') }}">{{ icon('university', 16) }} Add a university</a>
+      <a class="quick-action" href="{{ url_for('admin.programs_new') }}">{{ icon('book', 16) }} Add a program</a>
+      <a class="quick-action" href="{{ url_for('admin.scholarships_new') }}">{{ icon('award', 16) }} Add a scholarship</a>
+      <a class="quick-action" href="{{ url_for('admin.user_new') }}">{{ icon('user', 16) }} Create an account</a>
+      <a class="quick-action" href="{{ url_for('admin.notifications') }}">{{ icon('bell', 16) }} Send an announcement</a>
+      <a class="quick-action" href="{{ url_for('admin.reports') }}">{{ icon('download', 16) }} Download a report</a>
+    </div>
+    <h3 class="insight-heading quick-sub">Newest accounts</h3>
+    <ul class="list">
+      {% for u in recent_users %}
+        <li class="list-row"><span class="avatar avatar-sm" aria-hidden="true">{{ u.initials }}</span>
+          <span class="list-body"><a class="list-title" href="{{ url_for('admin.user_edit', user_id=u.id) }}">{{ u.full_name }}</a><span class="list-meta">{{ u.role|capitalize }} · {{ u.created_at|time_ago }}</span></span></li>
+      {% else %}<li class="text-muted text-sm">No accounts yet.</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="docs-title">
+    {{ section_head('Documents', 'docs-title', 'Review queue', url_for('admin.documents', status='pending_review')) }}
+    {{ bar_list(docs|selectattr(1)|list, 'Documents by review status', 'No documents yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="appt-title">
+    {{ section_head('Appointments', 'appt-title', 'All', url_for('admin.appointments')) }}
+    {{ bar_list(appts|selectattr(1)|list, 'Appointments by status', 'No appointments yet.') }}
+  </section>
+  <section class="dashboard-card" aria-labelledby="search-title">
+    {{ section_head('Search insights', 'search-title', None, None, 'Last ' ~ search.days ~ ' days') }}
+    <h3 class="insight-heading">Most searched</h3>
+    {% if search.top %}
+      <ol class="insight-list">{% for term, n in search.top[:5] %}<li><a href="{{ url_for('main.search', q=term) }}">{{ term }}</a><span class="text-muted">{{ n }}</span></li>{% endfor %}</ol>
+    {% else %}<p class="card-text">No searches recorded yet.</p>{% endif %}
+    <p class="card-footnote">Anonymous counts only. More in <a href="{{ url_for('admin.analytics_page') }}#search">Analytics</a>.</p>
+  </section>
+</div>
+{% endblock %}

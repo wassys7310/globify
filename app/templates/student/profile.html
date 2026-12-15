@@ -1,0 +1,62 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import progress_bar %}
+{% block title %}Profile{% endblock %}
+{% block page_title %}Your profile{% endblock %}
+{% block page_subtitle %}{{ profile.completion_percentage() }}% complete across nine sections.{% endblock %}
+{% block page_actions %}
+  {% set pct = profile.completion_percentage() %}
+  <a class="btn btn-secondary" href="{{ url_for('finder.index') }}">{{ icon('compass', 16) }} Find my options</a>
+  <a class="btn btn-primary" href="{{ url_for('student.profile_step', step=resume_step if pct < 100 else 1) }}">
+    {{ icon('user', 16) }} {{ 'Continue profile' if 0 < pct < 100 else ('Start profile' if pct == 0 else 'Review profile') }}
+  </a>
+{% endblock %}
+{% block content %}
+<div class="dashboard-grid profile-overview">
+  <section class="dashboard-card span-2" aria-labelledby="completion-title">
+    <div class="card-head"><h2 id="completion-title" class="card-title">Profile completion</h2><span class="text-muted text-sm">{{ profile.completion_percentage() }}%</span></div>
+    {{ progress_bar(profile.completion_percentage(), 'Profile completion', 'lg') }}
+    <ol class="section-checklist">
+      {% for s in sections %}
+        <li class="{% if s.complete %}is-complete{% endif %}">
+          <span class="check-dot" aria-hidden="true">{% if s.complete %}{{ icon('check', 14) }}{% else %}{{ s.step }}{% endif %}</span>
+          <span class="check-label"><a href="{{ url_for('student.profile_step', step=s.step) }}">{{ s.label }}</a></span>
+          <span class="check-meta">{% if s.complete %}Complete{% else %}{{ s.filled }} of {{ s.total }} answered{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="why-title">
+    <h2 id="why-title" class="card-title">Why it matters</h2>
+    <p class="card-text">A complete profile lets you filter programs by your preferences, see how options fit what you told us, and gives your expert the context to guide you.</p>
+    <p class="card-text">Only you, your assigned expert and administrators can see it.</p>
+  </section>
+</div>
+
+{% set groups = [
+  (1, "Personal information", [("Name", current_user.full_name), ("Email", current_user.email), ("Phone", profile.phone), ("Country of residence", profile.country), ("Nationality", profile.nationality), ("City", profile.city), ("Date of birth", profile.date_of_birth|date if profile.date_of_birth else None)]),
+  (2, "Education", [("Current education", profile.current_education), ("Institution", profile.institution), ("Field of study", profile.field_of_study), ("Graduation year", profile.graduation_year)]),
+  (3, "Academic performance", [("GPA", profile.gpa_display), ("Highlights", profile.academic_notes)]),
+  (4, "English language test", [("Test", profile.english_test), ("Score", profile.english_score), ("Lowest section", '%g'|format(profile.english_section_min) if profile.english_section_min is not none else None), ("Test date", profile.english_test_date|date if profile.english_test_date else None)]),
+  (5, "Work experience", [("Years", ('%g' % profile.work_experience_years) if profile.work_experience_years is not none else None), ("Summary", profile.work_experience_summary)]),
+  (6, "Budget", [("Yearly budget", profile.budget_annual|money(profile.budget_currency or 'EUR') if profile.budget_annual is not none else None)]),
+  (7, "Preferred countries", [("Countries", profile.preferred_country_list|join(', '))]),
+  (8, "Preferred programs", [("Degree level", profile.preferred_degree), ("Fields", profile.preferred_field_list|join(', ')), ("Intake", profile.preferred_intake)]),
+  (9, "Career goals", [("Goals", profile.career_goals)]),
+] %}
+<div class="profile-sections">
+  {% for step, title, rows in groups %}
+    <section class="dashboard-card" aria-labelledby="sec-{{ step }}">
+      <div class="card-head">
+        <h2 id="sec-{{ step }}" class="card-title">{{ title }}</h2>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('student.profile_step', step=step) }}" aria-label="Edit {{ title }}">Edit</a>
+      </div>
+      <dl class="detail-grid">
+        {% for label, value in rows %}
+          <div{% if label in ('Summary', 'Highlights', 'Goals') %} class="span-all"{% endif %}><dt>{{ label }}</dt><dd>{% if value not in (none, '') %}{{ value }}{% else %}<span class="text-muted">Not added</span>{% endif %}</dd></div>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endfor %}
+</div>
+{% endblock %}

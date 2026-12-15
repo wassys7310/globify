@@ -1,0 +1,37 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}Announcements{% endblock %}
+{% block page_title %}Announcements{% endblock %}
+{% block page_subtitle %}Send a notification to everyone, or to one group. It appears in their notification inbox.{% endblock %}
+{% block content %}
+<div class="admin-edit">
+  <section class="dashboard-card">
+    <h2 class="card-title">New announcement</h2>
+    <form class="form" method="post" novalidate data-validate
+          data-confirm="Send this announcement? It can't be recalled once sent." data-confirm-title="Send announcement?" data-confirm-label="Send">
+      {{ form.hidden_tag() }}
+      <div class="form-group">
+        <label class="form-label" for="audience">Send to</label>
+        <select class="input select" id="audience" name="audience">
+          {% for value, label in form.audience.choices %}<option value="{{ value }}" {% if value == form.audience.data %}selected{% endif %}>{{ label }} ({{ audience_counts[value] }} active)</option>{% endfor %}
+        </select>
+      </div>
+      {{ render_field(form.title) }}
+      {{ render_textarea(form.body, None, 3) }}
+      {{ render_field(form.link, help=form.link.description) }}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{{ icon('send', 16) }} Send announcement</button></div>
+    </form>
+    <p class="form-help">For a message on every page instead, use the announcement banner in <a href="{{ url_for('admin.settings') }}">Settings</a>.</p>
+  </section>
+  <aside class="admin-side">
+    <section class="dashboard-card">
+      <h2 class="card-title">Recently sent</h2>
+      {% if sent %}
+        <ol class="timeline">{% for s in sent %}<li><span class="timeline-text">{{ s.note }}</span><span class="timeline-meta">{{ s.user.full_name if s.user else '—' }} · {{ s.created_at|time_ago }}</span></li>{% endfor %}</ol>
+      {% else %}<p class="card-text text-muted">Nothing sent yet.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

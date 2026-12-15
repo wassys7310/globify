@@ -1,0 +1,54 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+{% call page_header(title, None, [("Home", url_for('main.index')), (title, None)]) %}{% endcall %}
+<section class="section-tight">
+  <div class="container container-narrow prose">
+    <aside class="prose-note">This is a template for a demonstration project. Before launching {{ app_name }} publicly, have this page reviewed by a qualified professional for your jurisdiction.</aside>
+
+    {% if page == 'privacy' %}
+      <h2>What we collect</h2>
+      <p>We collect the information you give us when you register and build your profile (such as your name, email, education history, test scores, preferences and budget), the documents you upload, and messages you send. We also keep technical logs such as sign-in times and IP addresses for security.</p>
+      <h2>How we use it</h2>
+      <ul>
+        <li>To provide your account, dashboard and application tracking.</li>
+        <li>To let your assigned expert guide you.</li>
+        <li>To keep the service secure, including audit logs of important changes.</li>
+        <li>To reply to messages sent through the contact form.</li>
+      </ul>
+      <h2>Who can see it</h2>
+      <p>Your profile and documents are visible to you, the expert assigned to you and administrators who need access to support you. We do not sell personal data.</p>
+      <h2>Your choices</h2>
+      <p>You can update your profile at any time. To request a copy or deletion of your data, <a href="{{ url_for('main.contact', topic='Privacy request') }}">send a privacy request</a>.</p>
+      <h2>Retention</h2>
+      <p>We keep account data while your account is active and for a limited period afterwards, unless the law requires longer.</p>
+    {% elif page == 'terms' %}
+      <h2>Guidance, not guarantees</h2>
+      <p>{{ app_name }} provides information and planning tools. Admission, scholarship and visa decisions are made solely by universities, providers and authorities. We do not guarantee any outcome.</p>
+      <h2 id="disclaimer">Accuracy of information</h2>
+      <p>We link official sources and show when records were last verified, but information changes. Records marked "Demo data - verify with official source" are examples. Always confirm fees, deadlines and requirements with the official source before acting.</p>
+      <h2>Your account</h2>
+      <ul>
+        <li>Keep your password secure and your details accurate.</li>
+        <li>Only upload documents that belong to you and that you are allowed to share.</li>
+        <li>Do not misuse the service, attempt to access other accounts or disrupt the platform.</li>
+      </ul>
+      <h2>Experts</h2>
+      <p>Experts give general guidance based on the information you provide. They are not legal or immigration advisors unless explicitly stated.</p>
+      <h2>Changes</h2>
+      <p>We may update these terms. Significant changes will be announced in the app.</p>
+    {% else %}
+      <h2>Cookies we use</h2>
+      <p>{{ app_name }} uses only the cookies needed to run the service:</p>
+      <ul>
+        <li><strong>Session cookie</strong> - keeps you signed in and protects forms against cross-site request forgery.</li>
+        <li><strong>Remember-me cookie</strong> - set only if you choose "Keep me signed in".</li>
+      </ul>
+      <p>We do not use advertising or third-party tracking cookies. The public application checklist stores your ticks in your browser's local storage, which never leaves your device.</p>
+      <h2>Managing cookies</h2>
+      <p>You can clear cookies in your browser settings. Blocking the session cookie will prevent you from signing in.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

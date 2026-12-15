@@ -1,0 +1,144 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state, progress_bar %}
+{% from "macros/forms.html" import render_field %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}Documents{% endblock %}
+{% block page_title %}Documents{% endblock %}
+{% block page_subtitle %}Keep every application document in one private place. Your expert reviews what you upload.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="#upload">{{ icon('upload', 16) }} Upload document</a>{% endblock %}
+{% block content %}
+{% set have = checklist|rejectattr('state', 'equalto', 'missing')|list|length %}
+{% set verified = checklist|selectattr('state', 'equalto', 'verified')|list|length %}
+<section class="dashboard-card" aria-labelledby="cov-title">
+  <h2 class="card-title" id="cov-title">Core documents</h2>
+  <div class="su-doc-overview">
+    <div class="su-doc-score">{{ su.ring(have, checklist|length, 'Core documents uploaded') }}<p><strong>{{ have }} of {{ checklist|length }} uploaded</strong><br>{{ verified }} verified by an adviser</p></div>
+    <ul class="su-doc-types">
+      {% for c in checklist %}<li class="is-{{ c.state }}"><a href="{{ url_for('student.documents', category=c.key, _anchor='upload-title') if c.state == 'missing' else url_for('student.documents', _anchor='cat-' ~ c.key) }}">
+        <strong>{{ c.label }}</strong><span class="su-doc-state su-tone-{{ c.tone }}">{{ icon({'missing': 'plus', 'rejected': 'alert', 'pending_review': 'clock'}.get(c.state, 'check'), 14) }} {{ c.state_label }}</span>
+        <small>{% if c.count %}{{ c.count }} file{{ '' if c.count == 1 else 's' }}{% else %}Upload one{% endif %}</small></a></li>{% endfor %}
+    </ul>
+  </div>
+  <p class="card-footnote">Programs ask for different documents. Check each official page. Your <a href="{{ url_for('student.requirements') }}">requirement checker</a> lists what your own programs ask for.</p>
+</section>
+
+<section class="dashboard-card" aria-labelledby="how-title">
+  <h2 class="card-title" id="how-title">How it works</h2>
+  <ol class="su-steps">
+    <li><strong>Prepare the file</strong><span>PDF, JPG, PNG, DOC or DOCX, up to {{ max_mb }} MB. Scan every page, readable and the right way up.</span></li>
+    <li><strong>Upload it</strong><span>Choose the category, and give it a name you will recognise later.</span></li>
+    <li><strong>Review</strong><span>Your expert marks it verified, or tells you what to change.</span></li>
+    <li><strong>Fix and replace</strong><span>Use “Upload a new version” on the same document. The review starts again.</span></li>
+  </ol>
+</section>
+
+<div class="docs-layout">
+  <div class="docs-main">
+    <nav class="tabs" aria-label="Filter documents">
+      {% for key, label in filters.items() %}
+        <a class="tab{% if key == show %} is-active{% endif %}" href="{{ url_for('student.documents', show=key) }}" {% if key == show %}aria-current="page"{% endif %}>
+          {{ label }} <span class="tab-count">{{ total if key == 'all' else counts.get(key, 0) }}</span>
+        </a>
+      {% endfor %}
+    </nav>
+
+    {% if not order %}
+      <div class="dashboard-card">
+        {% if total %}{{ empty_state('No documents in this view', 'Try another tab.', 'folder') }}
+        {% else %}{{ empty_state('No documents yet', 'Upload your CV, transcripts and other files so your expert can review them.', 'folder', 'Upload your first document', '#upload') }}{% endif %}
+      </div>
+    {% endif %}
+
+    {% for category in order %}
+      <section class="dashboard-card doc-group" aria-labelledby="cat-{{ category }}">
+        <h2 class="card-title" id="cat-{{ category }}">{{ grouped[category][0].category_label }} <span class="text-muted text-sm">({{ grouped[category]|length }})</span></h2>
+        <ul class="doc-list">
+          {% for d in grouped[category] %}
+            <li class="doc-row" id="doc-{{ d.id }}">
+              <span class="doc-icon doc-{{ 'pdf' if d.mime_type == 'application/pdf' else ('img' if d.mime_type and d.mime_type.startswith('image/') else 'word') }}" aria-hidden="true">
+                {{ 'PDF' if d.mime_type == 'application/pdf' else ('IMG' if d.mime_type and d.mime_type.startswith('image/') else 'DOC') }}
+              </span>
+              <div class="doc-main">
+                <span class="list-title">{{ d.title }}</span>
+                <span class="list-meta">{{ d.original_filename }} · {{ d.size_bytes|file_size }} · uploaded {{ d.uploaded_at|time_ago }}{% if d.application %} · {{ d.application.program.name }}{% endif %}</span>
+                {% if d.id in expiry %}{% set day, case_id = expiry[d.id] %}{% set left = (day - today).days %}
+                  <a class="su-expiry{{ ' is-past' if left < 0 else (' is-soon' if left <= 90) }}" href="{{ url_for('student.visa_documents', case_id=case_id) }}">{{ icon('alert' if left < 0 else 'calendar', 14) }} {{ 'Expired on' if left < 0 else 'Expires on' }} {{ day|date }}, from your visa checklist</a>
+                {% endif %}
+                {% if d.review_note %}
+                  <p class="doc-note doc-note-{{ d.status_tone }}">{{ icon('message', 14) }} <span><strong>{{ d.reviewed_by.full_name if d.reviewed_by else 'Reviewer' }}:</strong> {{ d.review_note }}</span></p>
+                {% endif %}
+              </div>
+              <div class="doc-side">
+                {{ badge(d.status_label, d.status_tone) }}
+                <div class="doc-actions">
+                  <a class="icon-btn" href="{{ url_for('files.view', document_id=d.id) }}" target="_blank" rel="noopener" aria-label="Preview {{ d.title }}" title="{{ 'Preview' if d.mime_type in ('application/pdf', 'image/png', 'image/jpeg') else 'Open' }}">{{ icon('eye', 18) }}</a>
+                  <a class="icon-btn" href="{{ url_for('files.download', document_id=d.id) }}" aria-label="Download {{ d.title }}" title="Download">{{ icon('download', 18) }}</a>
+                  <details class="doc-menu">
+                    <summary class="icon-btn" aria-label="More actions for {{ d.title }}" title="More">{{ icon('more', 18) }}</summary>
+                    <div class="doc-menu-panel">
+                      <form method="post" action="{{ url_for('student.document_rename', document_id=d.id) }}" class="doc-inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="form-label" for="rename-{{ d.id }}">Rename</label>
+                        <div class="doc-inline-row">
+                          <input class="input input-sm" id="rename-{{ d.id }}" name="title" value="{{ d.title }}" maxlength="160" required>
+                          <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+                        </div>
+                      </form>
+                      <form method="post" action="{{ url_for('student.document_replace', document_id=d.id) }}" enctype="multipart/form-data" class="doc-inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="form-label" for="replace-{{ d.id }}">Upload a new version</label>
+                        <input class="input input-sm" type="file" id="replace-{{ d.id }}" name="file" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required data-max-mb="{{ max_mb }}">
+                        <p class="form-help">Replaces this file and restarts the review.</p>
+                        <button class="btn btn-secondary btn-sm" type="submit">{{ icon('upload', 14) }} Upload version</button>
+                      </form>
+                      <form method="post" action="{{ url_for('student.document_delete', document_id=d.id) }}"
+                            data-confirm="Delete {{ d.title }}? The file is removed permanently." data-confirm-title="Delete document?" data-confirm-label="Delete">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-ghost btn-sm text-danger" type="submit">{{ icon('trash', 14) }} Delete document</button>
+                      </form>
+                    </div>
+                  </details>
+                </div>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endfor %}
+  </div>
+
+  <aside class="docs-aside">
+    <section class="dashboard-card" id="upload" aria-labelledby="upload-title">
+      <h2 class="card-title" id="upload-title">Upload a document</h2>
+      <form class="form" method="post" action="{{ url_for('student.documents') }}" enctype="multipart/form-data" data-validate novalidate>
+        {{ form.hidden_tag() }}
+        <div class="form-group dropzone{% if form.file.errors %} has-error{% endif %}" data-dropzone>
+          <label class="dropzone-label" for="{{ form.file.id }}">
+            {{ icon('upload', 22) }}
+            <span><strong>Choose a file</strong> or drag it here</span>
+            <span class="form-help" id="file-help">PDF, JPG, PNG, DOC or DOCX, up to {{ max_mb }} MB</span>
+            <span class="dropzone-name" data-dropzone-name></span>
+          </label>
+          {{ form.file(class_="dropzone-input", accept=".pdf,.jpg,.jpeg,.png,.doc,.docx", required=true,
+                       **{'data-max-mb': max_mb, 'aria-describedby': 'file-help ' ~ form.file.id ~ '-error'}) }}
+          <p class="form-error" id="{{ form.file.id }}-error" {% if not form.file.errors %}hidden{% endif %}>{{ form.file.errors[0] if form.file.errors else '' }}</p>
+        </div>
+        {{ render_field(form.title, placeholder="e.g. Bachelor transcript 2024") }}
+        {{ render_field(form.category) }}
+        {% if form.application_id.choices|length > 1 %}{{ render_field(form.application_id) }}{% endif %}
+        <button class="btn btn-primary btn-block" type="submit" data-loading-text="Uploading…">Upload</button>
+        <p class="form-help upload-privacy">{{ icon('shield', 13) }} Visible only to you, your assigned expert and administrators.</p>
+      </form>
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="storage-title">
+      <h2 class="card-title" id="storage-title">Storage</h2>
+      {% set pct = ((used / quota) * 100)|round|int if quota else 0 %}
+      {{ progress_bar(pct, 'Storage used', 'sm') }}
+      <p class="card-text text-sm">{{ used|file_size }} of {{ quota|file_size }} used</p>
+      <p class="card-footnote">Passport or test results that run out? Record the expiry date on your <a href="{{ url_for('student.visa') }}">visa checklist</a> and it appears here too.</p>
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student.js') }}" defer></script>{% endblock %}

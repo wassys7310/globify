@@ -1,0 +1,120 @@
+{# Shared requirement display (program, university and scholarship pages, the requirement checker).
+   Rows are services.requirements.Check objects. Statuses and explanations come from that service. #}
+{% from "macros/ui.html" import badge %}
+{% from "macros/catalog.html" import external_link %}
+
+{# Verification and source for one requirement: Verified / Unverified / Demo data, never blurred together. #}
+{% macro verification(item) -%}
+  {% set state = item.verification_state %}
+  {% if state == 'verified' %}<span class="source-flag is-verified">{{ icon('shield', 13) }} Verified</span><br><span class="text-muted text-sm">Last verified {{ item.last_verified|date }}</span>
+  {% elif state == 'unverified' %}<span class="demo-flag is-unverified" title="Not yet checked against the official source">Unverified</span>
+  {% else %}<span class="demo-flag" title="{{ item.verification_label }}">Demo data</span>{% endif %}
+  {% if item.official_url|safe_url %}<br>{{ external_link(item.official_url, item.source_label or 'Official source') }}
+  {% else %}<br><span class="text-muted text-sm">No official source recorded</span>{% endif %}
+{%- endmacro %}
+
+{% macro listed_cell(r) -%}
+  {{ r.listed }}{% if r.optional %} <span class="tag tag-optional">Optional</span>{% endif %}
+  {% if r.description and r.kind in ('gpa', 'english', 'work', 'research', 'age') %}<br><span class="text-muted text-sm">{{ r.description }}</span>{% endif %}
+  {% if r.kind == 'document' and r.document_label and r.description %}<br><span class="text-muted text-sm">Document type: {{ r.document_label }}</span>{% endif %}
+  {% if r.exemption_list %}<br><span class="text-muted text-sm">Not required for: {{ r.exemption_list|join(', ') }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro student_cell(c) -%}
+  {% if c.doc %}{{ c.doc.state }}<br><span class="text-muted text-sm">{{ c.doc.detail }}</span>{% else %}{{ c.student }}{% endif %}
+{%- endmacro %}
+
+{% macro status_cell(c) -%}
+  {{ badge(c.status, c.tone) }}{% if c.why %}<br><span class="text-muted text-sm">{{ c.why }}</span>{% endif %}
+  {% if c.unverified %}<br><span class="req-unverified text-sm">{{ icon('alert', 13) }} {{ 'Demo data' if c.requirement.verification_state == 'demo' else 'Unverified' }}: confirm it on the official page before relying on it.</span>{% endif %}
+{%- endmacro %}
+
+{% macro requirement_table(checks, caption, compared, show_program=False) -%}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ caption }}">
+    <table class="table hub-table req-table-check">
+      <caption class="visually-hidden">{{ caption }}</caption>
+      <thead><tr>
+        {% if show_program %}<th scope="col">Program</th>{% endif %}
+        <th scope="col">Requirement</th><th scope="col">Listed requirement</th>
+        {% if compared %}<th scope="col">Your profile</th><th scope="col">Status</th>{% endif %}
+        <th scope="col">Source</th>
+      </tr></thead>
+      <tbody>
+        {% for c in checks %}{% set r = c.requirement %}
+          <tr>
+            {% if show_program %}<td data-label="Program"><a href="{{ url_for('programs.detail', program_id=r.program.id) }}">{{ r.program.name }}</a></td>{% endif %}
+            <th scope="row">{{ r.kind_label }}</th>
+            <td data-label="Listed requirement">{{ listed_cell(r) }}</td>
+            {% if compared %}<td data-label="Your profile">{{ student_cell(c) }}</td><td data-label="Status">{{ status_cell(c) }}</td>{% endif %}
+            <td data-label="Source">{{ verification(r) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{%- endmacro %}
+
+{# "At a glance": every category of the layout, with what is recorded. Empty categories say so plainly. #}
+{% macro overview(groups, compared, title_id) -%}
+  <ul class="req-overview" aria-labelledby="{{ title_id }}">
+    {% for key, label, items in groups %}
+      <li class="req-overview-item{% if not items %} is-empty{% endif %}">
+        {{ icon({'academic': 'graduation', 'language': 'language', 'degree': 'award', 'documents': 'file', 'nationality': 'globe', 'financial': 'wallet'}.get(key, 'clipboard'), 18) }}
+        <strong>{{ label }}</strong>
+        {% if items %}
+          <span class="req-overview-meta">{{ items|length }} listed{% set unverified = items|selectattr('unverified')|list|length %}{% if unverified %} · {{ unverified }} not verified{% endif %}</span>
+          {% if compared %}
+            <span class="req-overview-status">{% for status, n in items|groupby('status') %}{{ badge(status ~ ': ' ~ (n|length), n[0].tone) }} {% endfor %}</span>
+          {% endif %}
+        {% else %}
+          <span class="req-overview-meta">Requirement not specified</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{%- endmacro %}
+
+{% macro source_line(s) -%}
+  {% if s.total %}
+    <p class="hub-source req-source-line">
+      <span>{{ icon('shield', 14) }} {{ s.total }} listed requirement{{ '' if s.total == 1 else 's' }}: {{ s.verified }} verified, {{ s.unverified }} unverified, {{ s.demo }} demo data.</span>
+      {% if s.no_source %}<span>{{ s.no_source }} without an official source.</span>{% endif %}
+      {% if s.verified != s.total %}<span>Unverified and demo requirements are not authoritative: confirm them on the official page.</span>{% endif %}</p>
+  {% endif %}
+{%- endmacro %}
+
+{# The signed-in student's own documents against document requirements. Links go to their own upload page. #}
+{% macro document_checklist(checks) -%}
+  {% set docs = checks|selectattr('doc')|list %}
+  {% set other = checks|rejectattr('doc')|list %}
+  <ul class="req-docs">
+    {% for c in docs %}{% set r = c.requirement %}
+      <li class="req-doc">
+        <span class="req-doc-name"><strong>{{ r.document_label }}</strong>{% if r.description %} <span class="text-muted">({{ r.description }})</span>{% endif %}{% if r.optional %} <span class="tag tag-optional">Optional</span>{% endif %}</span>
+        <span class="req-doc-state">{{ badge(c.doc.state, c.doc.tone) }} <span class="text-muted text-sm">{{ c.doc.detail }}</span></span>
+        {% if c.doc.state == 'Not uploaded' %}
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('student.documents', category=r.document_category, _anchor='upload-title') }}">{{ icon('upload', 14) }} Upload<span class="visually-hidden"> {{ r.document_label }}</span></a>
+        {% else %}
+          <a class="btn btn-ghost btn-sm" href="{{ url_for('student.documents', _anchor='cat-' ~ r.document_category) }}">View in your documents<span class="visually-hidden">: {{ r.document_label }}</span></a>
+        {% endif %}
+      </li>
+    {% endfor %}
+    {% for c in other %}{% set r = c.requirement %}
+      <li class="req-doc"><span class="req-doc-name"><strong>{{ r.kind_label }}</strong>: {{ r.listed }}</span>
+        <span class="req-doc-state">{{ badge(c.status, c.tone) }} <span class="text-muted text-sm">{{ c.why }}</span></span></li>
+    {% endfor %}
+  </ul>
+  <p class="hub-note">Only you can see your document status here. A file being uploaded does not mean it meets the requirement.</p>
+{%- endmacro %}
+
+{# Counts from services.requirements.student_report: each listed requirement record is counted once. #}
+{% macro summary_counts(t, wide=False) -%}
+  <dl class="req-summary{% if wide %} is-wide{% endif %}">
+    <div><dt>Requirements checked</dt><dd>{{ t.checked }}</dd></div>
+    <div class="is-met"><dt>Apparently met</dt><dd>{{ t.met }}</dd></div>
+    <div class="is-not-met"><dt>Not met</dt><dd>{{ t.not_met }}</dd></div>
+    <div><dt>Missing information</dt><dd>{{ t.missing }}</dd></div>
+    <div><dt>Documents missing</dt><dd>{{ t.documents_missing }}</dd></div>
+    <div><dt>Needs manual review</dt><dd>{{ t.manual }}</dd></div>
+  </dl>
+{%- endmacro %}

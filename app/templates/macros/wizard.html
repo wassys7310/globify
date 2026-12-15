@@ -1,0 +1,48 @@
+{# Helpers for the profile wizard. #}
+{% from "macros/forms.html" import render_field %}
+
+{% macro render_textarea(field, help=None, rows=5) %}
+<div class="form-group{% if field.errors %} has-error{% endif %}">
+  <label class="form-label" for="{{ field.id }}">{{ field.label.text }}</label>
+  {{ field(class_="input", rows=rows, **{'aria-invalid': 'true' if field.errors else 'false',
+          'aria-describedby': field.id ~ '-error' ~ (' ' ~ field.id ~ '-help' if help else '')}) }}
+  {% if help %}<p class="form-help" id="{{ field.id }}-help">{{ help }}</p>{% endif %}
+  <p class="form-error" id="{{ field.id }}-error" {% if not field.errors %}hidden{% endif %}>{{ field.errors[0] if field.errors else '' }}</p>
+</div>
+{% endmacro %}
+
+{% macro render_choice_grid(field, help=None, empty_text="No options available yet.") %}
+<fieldset class="form-group choice-group{% if field.errors %} has-error{% endif %}" aria-describedby="{{ field.id }}-error">
+  <legend class="form-label">{{ field.label.text }}</legend>
+  {% if help %}<p class="form-help">{{ help }}</p>{% endif %}
+  {% if field.choices %}
+    <div class="choice-grid">
+      {% for value, label in field.choices %}
+        <label class="choice">
+          <input type="checkbox" name="{{ field.name }}" value="{{ value }}" {% if field.data and value in field.data %}checked{% endif %}>
+          <span>{{ label }}</span>
+        </label>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-muted text-sm">{{ empty_text }}</p>
+  {% endif %}
+  <p class="form-error" id="{{ field.id }}-error" {% if not field.errors %}hidden{% endif %}>{{ field.errors[0] if field.errors else '' }}</p>
+</fieldset>
+{% endmacro %}
+
+{% macro wizard_stepper(sections, current) %}
+<nav class="wizard-steps" aria-label="Profile sections">
+  <ol>
+    {% for s in sections %}
+      <li class="{% if s.step == current %}is-current{% elif s.complete %}is-complete{% endif %}">
+        <a href="{{ url_for('student.profile_step', step=s.step) }}" {% if s.step == current %}aria-current="step"{% endif %}>
+          <span class="wizard-dot" aria-hidden="true">{% if s.complete and s.step != current %}{{ icon('check', 12) }}{% else %}{{ s.step }}{% endif %}</span>
+          <span class="wizard-label">{{ s.label }}</span>
+          <span class="visually-hidden">{% if s.complete %}(complete){% else %}({{ s.filled }} of {{ s.total }} answered){% endif %}</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ol>
+</nav>
+{% endmacro %}

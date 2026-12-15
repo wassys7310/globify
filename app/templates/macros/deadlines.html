@@ -1,0 +1,122 @@
+{# Deadline Center components. Import with context (they use url_for and icon). #}
+{% from "macros/ui.html" import badge %}
+{% from "macros/catalog.html" import filter_select, external_link %}
+
+{% macro subnav(current) %}
+  <nav class="tabs" aria-label="Deadline Center">
+    {% for endpoint, label in [('student.deadlines', 'Overview'), ('student.deadline_calendar', 'Calendar'),
+                               ('student.deadline_timelines', 'Timeline'), ('student.deadline_reminders', 'My reminders')] %}
+      <a class="tab{% if endpoint == current %} is-active{% endif %}" href="{{ url_for(endpoint) }}" {% if endpoint == current %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endmacro %}
+
+{# Category: colour, icon and text together. #}
+{% macro category(item) -%}
+  <span class="dl-cat dl-{{ item.category }}">{{ icon(item.icon, 13) }} {{ item.category_label }}</span>
+{%- endmacro %}
+
+{% macro nature(item) -%}
+  {% if item.is_official %}<span class="source-flag is-verified" title="Checked against the official source on {{ item.record.last_verified|date }}">{{ icon('shield', 13) }} Official deadline</span>
+  {% else %}<span class="dl-nature">{{ icon('sparkle' if item.nature == 'recommended' else 'user', 13) }} {{ item.nature_label }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro date_tile(item) %}
+  <span class="dl-date" aria-hidden="true"><strong>{{ item.date.day }}</strong><span>{{ item.date|date('%b') }}</span><span>{{ item.date.year }}</span></span>
+{% endmacro %}
+
+{% macro done_button(item) %}
+  <form method="post" action="{{ url_for('student.task_status', task_id=item.id) }}" class="task-check">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="status" value="{{ 'todo' if item.status == 'completed' else 'done' }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="check-btn" type="submit" aria-pressed="{{ 'true' if item.status == 'completed' else 'false' }}" aria-label="{{ 'Mark as not done' if item.status == 'completed' else 'Mark as done' }}: {{ item.title }}">{{ icon('check', 14) }}</button>
+  </form>
+{% endmacro %}
+
+{% macro delete_form(item, next_url) %}
+  <form method="post" action="{{ url_for('student.task_delete', task_id=item.id) }}" data-confirm="Delete the reminder '{{ item.title }}'?" data-confirm-title="Delete reminder?" data-confirm-label="Delete">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+    {{ caller() }}
+  </form>
+{% endmacro %}
+
+{% macro row(item, actions=False) %}
+  <li class="dl-row{% if item.status == 'completed' %} is-done{% endif %}">
+    {{ date_tile(item) }}
+    <div class="dl-main">
+      <a class="dl-title" href="{{ item.url }}">{{ item.title }}<span class="visually-hidden">, {{ item.date|date }}</span></a>
+      {% if item.context %}<span class="dl-context">{{ item.context }}</span>{% endif %}
+      <span class="dl-meta">{{ category(item) }}{{ nature(item) }}{% if item.timezone %}<span>{{ icon('globe', 13) }} {{ item.timezone }}</span>{% endif %}</span>
+    </div>
+    <div class="dl-side">
+      {{ badge(item.status_label if item.status in ('completed', 'passed', 'today') else ('Overdue · ' ~ item.when if item.status == 'overdue' else item.when), item.tone) }}
+      {% if actions %}<span class="dl-actions">{{ done_button(item) }}
+        {% if item.record.created_by_id == current_user.id %}
+          <a class="icon-btn" href="{{ url_for('student.deadline_reminder_edit', task_id=item.id) }}" aria-label="Edit {{ item.title }}" title="Edit">{{ icon('edit', 16) }}</a>
+          {% call delete_form(item, url_for('student.deadline_reminders')) %}<button class="icon-btn" type="submit" aria-label="Delete {{ item.title }}" title="Delete">{{ icon('trash', 16) }}</button>{% endcall %}
+        {% endif %}</span>{% endif %}
+    </div>
+  </li>
+{% endmacro %}
+
+{% macro filters(endpoint, scope, choices, chosen, hidden={}) %}
+  {% set active = chosen.values()|select|list|length %}
+  <details class="dashboard-card dl-filters" {% if active %}open{% endif %}>
+    <summary>{{ icon('filter', 16) }} Filters{% if active %} <span class="tag-count">{{ active }}</span>{% endif %}</summary>
+    <form method="get" action="{{ url_for(endpoint) }}">
+      {% if scope != 'mine' %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+      {% for name, value in hidden.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <div class="dl-filter-grid">
+        {% for name, label, any in [('country', 'Country', 'All countries'), ('university', 'University', 'All universities'), ('program', 'Program', 'All programs'),
+                                    ('scholarship', 'Scholarship', 'All scholarships'), ('intake', 'Intake', 'All intakes'), ('type', 'Type', 'All types'), ('status', 'Status', 'Any status')] %}
+          {{ filter_select(name, label, choices[name], chosen[name], any) }}
+        {% endfor %}
+      </div>
+      <div class="form-actions">
+        {% if active %}<a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, scope=scope if scope != 'mine' else None, **hidden) }}">Clear filters</a>{% endif %}
+        <button class="btn btn-primary btn-sm" type="submit">Apply filters</button>
+      </div>
+    </form>
+  </details>
+{% endmacro %}
+
+{% macro scope_links(endpoint, scopes, scope, hidden={}) %}
+  <div class="segmented dl-scope" role="group" aria-label="Which deadlines">
+    {% for key, label in scopes.items() %}<a class="segment{% if key == scope %} is-active{% endif %}" href="{{ url_for(endpoint, scope=key if key != 'mine' else None, **hidden) }}" {% if key == scope %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+{% endmacro %}
+
+{# Saved items without an upcoming verified deadline: no date is invented, the student gets the official page. #}
+{% macro missing_list(missing, limit=6) %}
+  <ul class="dl-missing">
+    {% for kind, target in missing[:limit] %}
+      <li>
+        <a class="list-title" href="{{ url_for('programs.detail', program_id=target.id) if kind == 'program' else url_for('scholarships.detail', scholarship_id=target.id) }}">{{ target.name }}</a>
+        {% if kind == 'program' %}<span class="list-meta">{{ target.university.name }}</span>{% endif %}
+        <span class="dl-missing-links">{{ external_link(target.official_url, 'Official page') }}
+          <a href="{{ url_for('student.deadline_reminder_new', related=kind ~ ':' ~ target.id) }}">{{ icon('plus', 13) }} Add my own date<span class="visually-hidden"> for {{ target.name }}</span></a></span>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if missing|length > limit %}<p class="text-muted text-sm">And {{ missing|length - limit }} more in <a href="{{ url_for('student.shortlist') }}">your shortlist</a>.</p>{% endif %}
+{% endmacro %}
+
+{# Extra facts of an official date on the public program, university and scholarship pages. #}
+{% macro date_notes(d) -%}
+  {% if d.kind != 'application' or d.title %}<br><strong class="text-sm">{{ d.heading }}</strong>{% endif %}
+  {%- if d.timezone %}<br><span class="text-muted text-sm">Time zone: {{ d.timezone }}</span>{% endif %}
+  {%- if d.note %}<br><span class="text-muted text-sm">{{ d.note }}</span>{% endif %}
+{%- endmacro %}
+
+{# University-wide dates, on the university page and on the pages of its programs. #}
+{% macro university_dates(rows, today) %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Verified university deadlines"><table class="table hub-table">
+    <caption class="visually-hidden">Verified university deadlines</caption>
+    <thead><tr><th scope="col">Intake</th><th scope="col">Applicants</th><th scope="col">Date</th><th scope="col">Source</th></tr></thead>
+    <tbody>{% for d in rows %}
+      <tr><th scope="row">{{ d.intake or 'Not specified' }}</th><td>{{ d.applicant_group or 'All applicants' }}</td>
+        <td>{{ d.deadline|date }}{% if d.deadline < today %} {{ badge('Passed', 'neutral') }}{% endif %}{{ date_notes(d) }}</td>
+        <td><span class="source-flag is-verified">{{ icon('shield', 13) }} Verified</span><br><span class="text-muted text-sm">Last verified {{ d.last_verified|date }}</span>{% if d.official_url|safe_url %}<br>{{ external_link(d.official_url, 'Source') }}{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+{% endmacro %}

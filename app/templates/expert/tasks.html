@@ -1,0 +1,86 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/expert.html" import student_link with context %}
+{% block title %}Tasks{% endblock %}
+{% block page_title %}Tasks{% endblock %}
+{% block page_subtitle %}Tasks across your students, including the ones they set themselves.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="#new-task">{{ icon('plus', 16) }} Add task</a>{% endblock %}
+{% block content %}
+<form class="toolbar" method="get" action="{{ url_for('expert.tasks') }}">
+  <nav class="segmented" aria-label="Status">
+    {% for key, label in filters.items() %}
+      <a class="{% if key == show %}is-active{% endif %}" href="{{ url_for('expert.tasks', show=key, student=student_id, mine='1' if mine else None) }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <input type="hidden" name="show" value="{{ show }}">
+  <label class="visually-hidden" for="t-student">Student</label>
+  <select class="input select input-sm" id="t-student" name="student" data-autosubmit>
+    <option value="">All students</option>
+    {% for sid, name in students %}<option value="{{ sid }}" {% if sid == student_id %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <label class="choice choice-inline"><input type="checkbox" name="mine" value="1" {% if mine %}checked{% endif %} data-autosubmit-check><span>Set by me</span></label>
+  <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+</form>
+
+<section class="dashboard-card">
+  {% if items %}
+    <ul class="task-list">
+      {% for t in items %}
+        <li class="task-row{% if t.is_done %} is-done{% endif %}{% if t.is_overdue %} is-overdue{% endif %}">
+          <form method="post" action="{{ url_for('expert.task_status', task_id=t.id) }}" class="task-check">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ 'todo' if t.is_done else 'done' }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="check-btn" type="submit" aria-pressed="{{ 'true' if t.is_done else 'false' }}" aria-label="{{ 'Reopen' if t.is_done else 'Mark as done' }}: {{ t.title }}">{{ icon('check', 14) }}</button>
+          </form>
+          <div class="task-main">
+            <span class="task-title">{{ t.title }}</span>
+            <span class="task-meta">
+              <span>{{ student_link(t.student) }}</span>
+              {% if t.due_date %}<span class="{{ 'text-danger' if t.is_overdue else '' }}">{{ icon('calendar', 13) }} {% if t.is_overdue %}Overdue · {% endif %}Due {{ t.due_date|date }}</span>{% endif %}
+              <span>{{ 'Set by you' if t.created_by_id == current_user.id else ('Student\'s own' if t.created_by_id == t.student_id else 'Set by ' ~ (t.created_by.full_name if t.created_by else 'someone else')) }}</span>
+            </span>
+          </div>
+          <div class="task-side">
+            {{ badge(t.priority_label, t.priority_tone) }}
+            {% if t.created_by_id == current_user.id %}
+              <form method="post" action="{{ url_for('expert.task_delete', task_id=t.id) }}" data-confirm="Delete the task '{{ t.title }}'?" data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="icon-btn" type="submit" aria-label="Delete {{ t.title }}">{{ icon('trash', 16) }}</button>
+              </form>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    {{ empty_state('No tasks here.', None, 'check-square') }}
+  {% endif %}
+</section>
+
+<section class="dashboard-card" id="new-task" aria-labelledby="nt">
+  <h2 id="nt" class="card-title">Add a task for a student</h2>
+  {% if students %}
+  <form class="form" method="post" action="{{ url_for('expert.tasks') }}" data-validate novalidate>
+    {{ form.hidden_tag() }}
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label" for="student_id">Student<span class="required" aria-hidden="true"> *</span></label>
+        <select class="input select" id="student_id" name="student_id" required>
+          <option value="">Choose a student</option>
+          {% for sid, name in students %}<option value="{{ sid }}" {% if sid == student_id %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </div>
+      {{ render_field(form.title, placeholder="e.g. Ask for a second recommendation letter") }}
+    </div>
+    <div class="form-row">{{ render_field(form.due_date, type="date") }}{{ render_field(form.priority) }}</div>
+    {{ render_textarea(form.description, None, 3) }}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Add task</button></div>
+  </form>
+  {% else %}
+    <p class="card-text">You'll be able to set tasks once students are assigned to you.</p>
+  {% endif %}
+</section>
+{% endblock %}

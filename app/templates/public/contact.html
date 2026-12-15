@@ -1,0 +1,44 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% from "macros/forms.html" import render_field %}
+{% block title %}Contact{% endblock %}
+{% block content %}
+{% call page_header("Contact us", "Questions about the platform, a correction to our data, or a privacy request. We usually reply within two working days.", [("Home", url_for('main.index')), ("Contact", None)]) %}{% endcall %}
+<section class="section-tight">
+  <div class="container contact-layout">
+    <div class="card contact-card">
+      <form class="form" method="post" action="{{ url_for('main.contact') }}" data-validate novalidate>
+        {{ form.hidden_tag() }}
+        <div class="form-row">
+          {{ render_field(form.name, autocomplete="name") }}
+          {{ render_field(form.email, autocomplete="email") }}
+        </div>
+        {{ render_field(form.topic, autocomplete="off") }}
+        {{ render_field(form.subject, autocomplete="off") }}
+        <div class="form-group{% if form.message.errors %} has-error{% endif %}">
+          <label class="form-label" for="{{ form.message.id }}">{{ form.message.label.text }}<span class="required" aria-hidden="true"> *</span></label>
+          {{ form.message(class_="input", rows=6, minlength=20, maxlength=3000, required=true, **{'aria-invalid': 'true' if form.message.errors else 'false', 'aria-describedby': form.message.id ~ '-error ' ~ form.message.id ~ '-help'}) }}
+          <p class="form-help" id="{{ form.message.id }}-help">Please don't include passport numbers or other ID details.</p>
+          <p class="form-error" id="{{ form.message.id }}-error" {% if not form.message.errors %}hidden{% endif %}>{{ form.message.errors[0] if form.message.errors else '' }}</p>
+        </div>
+        <div class="honeypot" aria-hidden="true">
+          <label for="{{ form.website.id }}">{{ form.website.label.text }}</label>
+          {{ form.website(tabindex="-1", autocomplete="off") }}
+        </div>
+        <button class="btn btn-primary btn-lg" type="submit" data-loading-text="Sending…">{{ icon('send', 16) }} Send message</button>
+      </form>
+    </div>
+    <aside class="contact-aside">
+      <div class="card">
+        <h2 class="card-title">Before you write</h2>
+        <ul class="plain-list">
+          <li>{{ icon('help', 16) }} <span>Many questions are answered in our <a href="{{ url_for('main.faqs') }}">FAQs</a>.</span></li>
+          <li>{{ icon('user', 16) }} <span>Students with an assigned expert get faster help through their dashboard.</span></li>
+          <li>{{ icon('shield', 16) }} <span>We cannot make admission, scholarship or visa decisions. Those come from the official bodies.</span></li>
+          {% if site_settings.support_email %}<li>{{ icon('mail', 16) }} <span>Prefer email? Write to <a href="mailto:{{ site_settings.support_email }}">{{ site_settings.support_email }}</a>.</span></li>{% endif %}
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+{% endblock %}

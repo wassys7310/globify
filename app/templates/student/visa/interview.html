@@ -1,0 +1,28 @@
+{% extends "student/visa/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import breadcrumb, badge, empty_state %}
+{% block title %}Visa interview preparation{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Visa Center', url_for('student.visa')), ('Interview', None)]) }}{% endblock %}
+{% block page_title %}Interview preparation{% endblock %}
+{% block page_subtitle %}Practise explaining your own plans clearly{% if country %} for {{ country.name_in_sentence }}{% endif %}.{% endblock %}
+{% block content %}
+{{ v.subnav(tab, case) }}{{ v.case_switch(cases, case, 'visa_interview') }}
+<div class="dl-layout"><div class="dl-col">
+  {% if not total %}<section class="dashboard-card">{{ empty_state('No practice questions yet.', 'They appear here once an administrator publishes them.', 'message') }}</section>{% endif %}
+  {% for label, rows in topics %}<section class="dashboard-card" aria-labelledby="t-{{ loop.index }}"><h2 id="t-{{ loop.index }}" class="card-title">{{ label }}</h2>
+    {% for q in rows %}{% set a = answers.get(q.id) %}
+      <details class="visa-question" id="question-{{ q.id }}"><summary><span>{{ q.question }}</span>{% if q.country %}{{ badge(q.country.name, 'neutral') }}{% endif %}{% if a %}{{ badge('Answered', 'success') }}{% endif %}</summary>
+        {% if q.guidance %}<p class="visa-text">{{ q.guidance }}</p>{% endif %}
+        <form method="post" action="{{ url_for('student.visa_answer', question_id=q.id, case=case.id if case else None) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="form-group"><label class="form-label" for="a-{{ q.id }}">Your practice answer</label><textarea class="input" id="a-{{ q.id }}" name="answer" rows="5" maxlength="5000">{{ a.answer if a else '' }}</textarea><p class="form-help">Only you can read it. Save an empty answer to clear it.</p></div>
+          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save answer</button></div></form></details>{% endfor %}</section>{% endfor %}
+</div><aside class="dl-aside" aria-label="Interview advice">
+  <section class="dashboard-card"><h2 class="card-title">Will I have an interview?</h2>
+    {% set rows = guide.section('interview') if guide and guide.is_ready else [] %}
+    {% if rows %}<ul class="visa-rules">{% for r in rows %}{{ v.rule(r) }}{% endfor %}</ul>{% else %}<p class="card-text">Nothing is recorded for your selection. Some authorities interview every applicant, others only some. Check the official page.</p>{% endif %}</section>
+  <section class="dashboard-card"><h2 class="card-title">How to answer</h2><ul class="visa-bullets">
+    <li>Tell the truth, and make sure it matches your documents.</li><li>Use your own words. A memorised script sounds like one.</li><li>Answer the question that was asked, then stop.</li><li>If you do not know something, say so.</li><li>Never hide a refusal, a family tie or a change of plans when you are asked about it.</li></ul>
+    <p class="card-footnote">These are Globify practice questions, not official ones. Practising does not guarantee a visa.</p></section>
+  {% if total %}<section class="dashboard-card"><h2 class="card-title">Your practice</h2><p class="card-text">{{ answered }} of {{ total }} questions answered.</p></section>{% endif %}
+</aside></div>
+{% endblock %}

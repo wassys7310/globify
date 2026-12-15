@@ -1,0 +1,128 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, progress_bar, breadcrumb, empty_state %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link with context %}
+{% import "macros/student_ui.html" as su with context %}
+{% block title %}{{ app.program.name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([("Applications", url_for('student.applications')), (app.program.name, None)]) }}{% endblock %}
+{% block page_title %}{{ app.program.name }}{% endblock %}
+{% block page_subtitle %}{{ app.program.university.name }} · {{ app.program.university.country.name }}{% endblock %}
+{% block page_actions %}
+  {{ badge(app.status_label, app.status_tone) }}
+  {% if app.program.official_url|safe_url %}<a class="btn btn-secondary" href="{{ app.program.official_url|safe_url }}" target="_blank" rel="noopener noreferrer">Official page {{ icon('external', 15) }}<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
+{% endblock %}
+{% block content %}
+<section class="dashboard-card" aria-labelledby="progress-title">
+  <div class="card-head">
+    <h2 id="progress-title" class="card-title">Progress</h2>
+    <span class="text-sm text-muted">{{ app.progress_percent }}%</span>
+  </div>
+  {{ progress_bar(app.progress_percent, 'Application progress') }}
+  <ol class="status-stepper" aria-label="Application stages">
+    {% for status, label, state in stages %}
+      <li class="is-{{ state }}"{% if state == 'current' %} aria-current="step"{% endif %}>
+        <span class="status-dot" aria-hidden="true">{% if state == 'done' %}{{ icon('check', 12) }}{% endif %}</span>
+        <span class="status-label">{{ label }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+  {% if app.status in outcomes %}
+    <p class="outcome outcome-{{ app.status }}">{{ icon('check' if app.status == 'accepted' else 'info', 16) }}
+      {% if app.status == 'accepted' %}Accepted{% elif app.status == 'rejected' %}Not accepted this time{% else %}Withdrawn{% endif %}{% if app.decided_on %} · {{ app.decided_on|date }}{% endif %}</p>
+  {% endif %}
+</section>
+
+{% if row and app.is_open %}
+<section class="dashboard-card" aria-labelledby="open-title">
+  <h2 id="open-title" class="card-title">What is still open</h2>
+  <div class="su-next-card">
+    {{ su.open_requirements(row, 6) }}
+    <p>{% if row.action %}<a class="btn btn-primary" href="{{ row.action_url if row.action_url != row.url else '#edit-title' }}">{{ row.action }} {{ icon('arrow-right', 15) }}</a>{% else %}<span class="text-muted">No action needed right now.</span>{% endif %}</p>
+  </div>
+</section>
+{% endif %}
+
+<div class="detail-columns">
+  <section class="dashboard-card" aria-labelledby="edit-title">
+    <div class="card-head"><h2 id="edit-title" class="card-title">Update application</h2></div>
+    <form class="form" method="post" action="{{ url_for('student.application_detail', application_id=app.id) }}" data-validate novalidate>
+      {{ form.hidden_tag() }}
+      {{ render_field(form.status) }}
+      <div class="form-row">
+        {{ render_field(form.personal_deadline, type="date", help="The date you are working towards. Check the official deadline on the program page.") }}
+        {{ render_field(form.submitted_on, type="date") }}
+      </div>
+      {{ render_field(form.decided_on, type="date") }}
+      {{ render_textarea(form.notes, "Portal login reminders, interview dates, anything useful.", 4) }}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div>
+    </form>
+  </section>
+
+  <aside class="detail-side">
+    <section class="dashboard-card" aria-labelledby="key-title">
+      <h2 id="key-title" class="card-title">Key dates</h2>
+      <dl class="key-facts">
+        <div><dt>Official deadline</dt><dd>{% if row and row.official %}<a href="{{ row.official.url }}">{{ row.official.date|date }}</a>{% else %}None verified{% endif %}</dd></div>
+        <div><dt>Your target date</dt><dd>{{ app.personal_deadline|date if app.personal_deadline else '—' }}</dd></div>
+        {% if days_left is not none %}<div><dt>Days left</dt><dd class="{{ 'text-danger' if days_left < 0 else '' }}">{{ days_left if days_left >= 0 else (-days_left ~ ' overdue') }}</dd></div>{% endif %}
+        <div><dt>Submitted</dt><dd>{{ app.submitted_on|date if app.submitted_on else '—' }}</dd></div>
+        <div><dt>Decision</dt><dd>{{ app.decided_on|date if app.decided_on else '—' }}</dd></div>
+        <div><dt>Tracking since</dt><dd>{{ app.created_at|date }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="official-title">
+      <h2 id="official-title" class="card-title">Official information</h2>
+      <p class="card-text"><strong>Deadlines:</strong> {{ app.program.deadline_info or 'See the official program page.' }}</p>
+      <p class="card-text"><strong>Requirements:</strong> {{ app.program.requirements or 'See the official program page.' }}</p>
+      {% if not app.program.is_verified %}<p class="verify-inline">{{ icon('alert', 14) }} {{ app.program.verification_label }}</p>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('programs.detail', program_id=app.program.id) }}">Program details {{ icon('arrow-right', 14) }}</a>
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="linked-title">
+      <h2 id="linked-title" class="card-title">Tasks and documents</h2>
+      {% if app.tasks or app.documents %}
+      <ul class="list">
+        {% for t in app.tasks %}<li class="list-row"><span class="list-icon">{{ icon('check-square', 16) }}</span><span class="list-body"><a class="list-title" href="{{ url_for('student.tasks', show='all') }}#task-{{ t.id }}">{{ t.title }}</a><span class="list-meta">{{ t.status_label }}{% if t.due_date %} · due {{ t.due_date|date }}{% endif %}</span></span></li>{% endfor %}
+        {% for d in app.documents %}<li class="list-row"><span class="list-icon">{{ icon('file', 16) }}</span><span class="list-body"><a class="list-title" href="{{ url_for('student.documents') }}#doc-{{ d.id }}">{{ d.title }}</a><span class="list-meta">{{ d.category_label }}</span></span>{{ badge(d.status_label, d.status_tone) }}</li>{% endfor %}
+      </ul>
+      {% else %}
+        <p class="card-text">Link tasks and documents to this application to keep everything together.</p>
+      {% endif %}
+      <div class="linked-actions">
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('student.tasks', application=app.id) }}#new-task">{{ icon('plus', 14) }} Add task</a>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('student.documents', application=app.id) }}#upload">{{ icon('upload', 14) }} Upload document</a>
+      </div>
+    </section>
+
+    <section class="dashboard-card" aria-labelledby="history-title">
+      <h2 id="history-title" class="card-title">History</h2>
+      {% if history %}
+        <ol class="timeline">
+          {% for h in history %}
+            <li>
+              <span class="timeline-text">
+                {% if h.action == 'application.create' %}Started tracking
+                {% elif h.field_name == 'status' %}Status: {{ status_labels.get(h.old_value, h.old_value) }} → <strong>{{ status_labels.get(h.new_value, h.new_value) }}</strong>
+                {% elif h.field_name %}{{ h.field_name|replace('_', ' ')|capitalize }} updated
+                {% else %}{{ h.action }}{% endif %}
+              </span>
+              <span class="timeline-meta">{{ h.created_at|time_ago }}{% if h.user and h.user.id != current_user.id %} · {{ h.user.full_name }}{% endif %}</span>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="card-text">No changes yet.</p>
+      {% endif %}
+    </section>
+
+    <form method="post" action="{{ url_for('student.application_delete', application_id=app.id) }}"
+          data-confirm="Stop tracking {{ app.program.name }}? Its status history will be removed from your list. Linked tasks and documents are kept."
+          data-confirm-title="Stop tracking this application?" data-confirm-label="Stop tracking">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-ghost btn-sm text-danger" type="submit">{{ icon('x', 14) }} Stop tracking</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

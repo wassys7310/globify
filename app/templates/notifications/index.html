@@ -1,0 +1,63 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block page_subtitle %}{% if unread %}{{ unread }} unread{% else %}You're all caught up.{% endif %}{% endblock %}
+{% block page_actions %}
+  {% if unread %}
+  <form method="post" action="{{ url_for('notifications.mark_all_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-secondary" type="submit">{{ icon('check', 16) }} Mark all as read</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<div class="notif-toolbar">
+  <nav class="segmented" aria-label="Show">
+    {% for key, label in shows.items() %}
+      <a class="{% if key == show %}is-active{% endif %}" href="{{ url_for('notifications.index', show=key, category=category or None) }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% if categories|length > 1 %}
+  <nav class="chip-row" aria-label="Categories">
+    <a class="chip{% if not category %} is-active{% endif %}" href="{{ url_for('notifications.index', show=show) }}">All types</a>
+    {% for key, label in categories.items() %}
+      <a class="chip{% if key == category %} is-active{% endif %}" href="{{ url_for('notifications.index', show=show, category=key) }}" {% if key == category %}aria-current="true"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+</div>
+
+<section class="dashboard-card">
+  {% if page.items %}
+    <ul class="inbox">
+      {% for n in page.items %}
+        <li class="inbox-row{% if not n.is_read %} is-unread{% endif %}">
+          <span class="list-icon" aria-hidden="true">{{ icon(n.icon_name, 16) }}</span>
+          <div class="inbox-main">
+            <a class="inbox-title" href="{{ url_for('notifications.open', notification_id=n.id) }}">
+              {% if not n.is_read %}<span class="visually-hidden">Unread: </span>{% endif %}{{ n.title }}
+            </a>
+            {% if n.body %}<p class="inbox-body">{{ n.body|nl2br }}</p>{% endif %}
+            <span class="inbox-meta">{{ n.created_at|time_ago }}</span>
+          </div>
+          <div class="inbox-actions">
+            <form method="post" action="{{ url_for('notifications.mark_read', notification_id=n.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if n.is_read %}<input type="hidden" name="unread" value="1">{% endif %}
+              <button class="icon-btn" type="submit" aria-label="{{ 'Mark as unread' if n.is_read else 'Mark as read' }}" title="{{ 'Mark as unread' if n.is_read else 'Mark as read' }}">{{ icon('mail' if n.is_read else 'check', 16) }}</button>
+            </form>
+            <form method="post" action="{{ url_for('notifications.delete', notification_id=n.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-btn" type="submit" aria-label="Delete notification" title="Delete">{{ icon('trash', 16) }}</button>
+            </form>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+    {{ pagination(page, 'notifications.index') }}
+  {% else %}
+    {{ empty_state('No notifications' ~ (' here' if show == 'unread' or category else ' yet'), 'Updates about applications, documents, tasks and appointments appear here.', 'bell') }}
+  {% endif %}
+</section>
+{% endblock %}

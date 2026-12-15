@@ -1,0 +1,150 @@
+{# Student workspace components (Design phase 3). Import with context: they use url_for, icon and csrf_token.
+   Every figure is passed in by the page; nothing is made up here. Styles: css/student_ui.css. #}
+{% from "macros/ui.html" import badge, progress_bar %}
+{% from "macros/applications.html" import deadline_chip with context %}
+
+{# A ring for a real share: done of total. The figure in the middle is text, so the ring itself is decorative. #}
+{% macro ring(done, total, label, cls='') %}
+  {% set pct = ((done / total) * 100)|round|int if total else 0 %}
+  <span class="su-ring {{ cls }}" role="img" aria-label="{{ label }}: {{ done }} of {{ total }}">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="su-ring-track" cx="60" cy="60" r="52"/>{% if pct %}<circle class="su-ring-fill" cx="60" cy="60" r="52" pathLength="100" stroke-dasharray="{{ pct }} 100"/>{% endif %}</svg>
+    <span class="su-ring-text" aria-hidden="true">{{ done }}<small>/{{ total }}</small></span>
+  </span>
+{% endmacro %}
+
+{# Eight application stages as one segmented bar. The wording beside it says the same, so colour is not needed. #}
+{% macro stage_bar(app, stages) %}
+  {% set current = stages|selectattr(2, 'equalto', 'current')|list %}
+  {% set done = stages|selectattr(2, 'equalto', 'done')|list|length %}
+  <div class="su-stages">
+    <ol aria-hidden="true">{% for _, label, state in stages %}<li class="is-{{ state }}" title="{{ label }}"></li>{% endfor %}</ol>
+    <p>{% if current %}Stage {{ done + 1 }} of {{ stages|length }}: <strong>{{ current[0][1] }}</strong>{% else %}<strong>{{ app.status_label }}</strong>{% if app.decided_on %} on {{ app.decided_on|date }}{% endif %}{% endif %}</p>
+  </div>
+{% endmacro %}
+
+{# The listed requirements of one application that are still open, with what is wrong with each. #}
+{% macro open_requirements(row, limit=3) %}
+  {% set checks = row.open_checks %}
+  <div class="su-reqs">
+    <p class="su-reqs-head">{{ icon('file-check', 15) }} {% if checks %}<strong>{{ checks|length }} open requirement{{ '' if checks|length == 1 else 's' }}</strong>{% else %}<span>{{ row.pending }}</span>{% endif %}</p>
+    {% if checks %}
+      <ul>{% for c in checks[:limit] %}<li><span>{{ c.requirement.listed|truncate(70) }}</span><em class="su-tone-{{ c.tone }}">{{ c.doc.state if c.doc else c.status }}</em></li>{% endfor %}</ul>
+      {% if checks|length > limit %}<a href="{{ url_for('student.requirements') }}">{{ checks|length - limit }} more in the requirement checker</a>{% endif %}
+    {% endif %}
+  </div>
+{% endmacro %}
+
+{# One tracked application. `row` comes from command_center.tracker. #}
+{% macro app_card(row, today, heading='h3', compact=False) %}
+  {% set app = row.app %}
+  <li class="su-app{% if not app.is_open %} is-closed{% endif %}">
+    <div class="su-app-head">
+      <span class="uni-logo" aria-hidden="true">{{ row.university.logo_initials }}</span>
+      <div class="su-app-name">
+        <{{ heading }} class="su-app-title"><a href="{{ row.url }}">{{ row.program.name }}</a></{{ heading }}>
+        <p>{{ row.university.name }}</p>
+        <p class="su-app-place">{{ row.country.name }}{% if row.program.degree_level %} · {{ row.program.degree_level }}{% endif %}{% if row.program.duration_months and not compact %} · {{ row.program.duration_months }} months{% endif %}</p>
+      </div>
+      <div class="su-app-status">{{ badge(row.status, row.tone) }}{% if row.status != row.stored_status %}<span>Recorded as {{ row.stored_status|lower }}</span>{% endif %}</div>
+    </div>
+    {{ stage_bar(app, row.stages) }}
+    <dl class="su-app-dates">
+      <div><dt>Official deadline</dt><dd>{% if row.official %}<a href="{{ row.official.url }}">{{ row.official.date|date }}</a>{% else %}<span class="text-muted">{{ 'None verified' if app.is_open else 'Closed' }}</span>{% endif %}</dd></div>
+      <div><dt>Your target</dt><dd>{{ deadline_chip(app, today) }}</dd></div>
+      <div><dt>{{ 'Submitted' if app.submitted_on else 'Last updated' }}</dt><dd>{{ (app.submitted_on or row.updated)|date }}</dd></div>
+    </dl>
+    {% if app.is_open and not compact %}{{ open_requirements(row, 3) }}{% endif %}
+    <div class="su-app-foot">
+      {% if compact %}<span class="su-app-pending">{{ row.pending }}</span>{% endif %}
+      {% if row.action %}<a class="su-next" href="{{ row.action_url }}"><span>Next</span> {{ row.action }} {{ icon('arrow-right', 14) }}</a>{% else %}<span class="text-muted text-sm">No action needed</span>{% endif %}
+    </div>
+  </li>
+{% endmacro %}
+
+{# How many applications are at each step. #}
+{% macro pipeline(rows, cls='') %}
+  <ol class="su-pipeline {{ cls }}" aria-label="Your applications by step">
+    {% for p in rows %}<li class="{{ 'has-some' if p.count }}"><span class="su-pipe-icon" aria-hidden="true">{{ icon(p.icon, 16) }}</span><strong>{{ p.count }}</strong><span>{{ p.label }}</span></li>{% endfor %}
+  </ol>
+{% endmacro %}
+
+{# Visa to arrival: seven linked steps (services/preparation.py). `here` lists the steps owned by the current page. #}
+{% macro prep_path(steps, title='From visa to arrival', here=()) %}
+  {% set done = steps|selectattr('state', 'equalto', 'done')|list|length %}
+  <section class="dashboard-card su-path-card" aria-labelledby="path-title">
+    <div class="card-head"><h2 class="card-title" id="path-title">{{ title }}</h2><span class="su-path-count">{{ done }} of {{ steps|length }} steps done</span></div>
+    <ol class="su-path">
+      {% for s in steps %}
+        <li class="is-{{ s.state }}{% if s.key in here %} is-here{% endif %}">
+          <a href="{{ s.url }}">
+            <span class="su-path-dot" aria-hidden="true">{{ icon('check' if s.state == 'done' else s.icon, 17) }}</span>
+            <span class="su-path-body"><strong>{{ s.title }}</strong><span class="su-path-state">{{ s.state_label }}</span>{% if s.detail != s.state_label %}<span class="su-path-detail">{{ s.detail }}</span>{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ol>
+    <p class="card-footnote">Each step reads your own visa tracker and arrival plan. Globify never predicts a visa decision.</p>
+  </section>
+{% endmacro %}
+
+{% macro activity(events) %}
+  <ol class="su-activity">
+    {% for e in events %}
+      <li class="su-tone-{{ e.tone }}"><span class="su-act-icon" aria-hidden="true">{{ icon(e.icon, 15) }}</span>
+        <div>{% if e.url %}<a href="{{ e.url }}">{{ e.title }}</a>{% else %}<span class="su-act-title">{{ e.title }}</span>{% endif %}{% if e.detail %}<p>{{ e.detail }}</p>{% endif %}<time datetime="{{ e.at|iso_utc }}">{{ e.at|time_ago }}</time></div></li>
+    {% endfor %}
+  </ol>
+{% endmacro %}
+
+{# The coming weeks: one column a week, one mark a date. The list on the page has the details of every date. #}
+{% macro week_strip(weeks) %}
+  <ol class="su-weeks" aria-label="Dates in the coming {{ weeks|length }} weeks">
+    {% for w in weeks %}
+      <li class="{{ 'has-some' if w['items'] }}{{ ' is-now' if loop.first }}">
+        <div class="su-week-marks">
+          {% for i in w['items'][:4] %}<a class="dl-{{ i.category }}" href="{{ i.url }}" title="{{ i.date|date }}: {{ i.title }}" aria-label="{{ i.date|date }}, {{ i.category_label }}: {{ i.title }}">{{ icon(i.icon, 13) }}</a>{% endfor %}
+          {% if w['items']|length > 4 %}<a class="su-week-more" href="{{ url_for('student.deadline_calendar', view='week', date=w.start.isoformat()) }}">+{{ w['items']|length - 4 }}<span class="visually-hidden"> more in the week of {{ w.start|date }}</span></a>{% endif %}
+        </div>
+        <span class="su-week-label"><strong>{{ w.start.day }}</strong> {{ w.start|date('%b') }}{% if loop.first %}<span class="visually-hidden"> (this week)</span>{% endif %}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% endmacro %}
+
+{# A university, program or scholarship in the dashboard's tabs. #}
+{% macro pick(url, title, meta, why=None, tag=None, tone='neutral', mark=None) %}
+  <li class="su-pick">{% if mark %}<span class="uni-logo" aria-hidden="true">{{ mark }}</span>{% else %}<span class="list-icon" aria-hidden="true">{{ icon('award', 17) }}</span>{% endif %}
+    <div><p class="su-pick-title"><a href="{{ url }}">{{ title }}</a>{% if tag %} {{ badge(tag, tone) }}{% endif %}</p><p class="su-pick-meta">{{ meta }}</p>{% if why %}<p class="su-pick-why"><span class="cc-label">Why:</span> {{ why }}</p>{% endif %}</div></li>
+{% endmacro %}
+
+{# Where the estimated money goes (Result.spending). Both periods are calculated by the server; the buttons that
+   switch between them come from student_ui.js. Without JavaScript both are shown one after the other. #}
+{% macro spending(r) %}
+  {% set scopes = [('first_year', 'First year', r.first_year.costs)] + ([('full', 'Full degree', r.full.costs)] if r.full.months else []) %}
+  <div class="su-spend" data-su-scopes aria-label="Period">
+    {% for key, label, total in scopes %}
+      <div data-su-scope="{{ label }}">
+        <h3 class="su-group">{{ label }}</h3>
+        <div class="su-spend-grid">
+          <div class="su-donut" aria-hidden="true">
+            <svg viewBox="0 0 120 120">{% set ns = namespace(at=0) %}<circle class="su-donut-track" cx="60" cy="60" r="48"/>
+              {% for s in r.spending if total and s[key] > 0 %}{% set share = (s[key] / total) * 100 %}<circle class="su-cost-{{ s.key }}" data-su-slice="{{ s.key }}" cx="60" cy="60" r="48" pathLength="100" stroke-dasharray="{{ [share - 0.8, 0.4]|max|round(2) }} 100" stroke-dashoffset="{{ (-ns.at)|round(2) }}"/>{% set ns.at = ns.at + share %}{% endfor %}</svg>
+            <span class="su-donut-text"><small>Known costs</small><strong>{{ total|money(r.currency) }}</strong></span>
+          </div>
+          <div class="table-wrap"><table class="su-spend-table">
+            <caption class="visually-hidden">Estimated costs, {{ label|lower }}</caption>
+            <thead><tr><th scope="col">Cost</th><th scope="col">Amount</th><th scope="col">Based on</th></tr></thead>
+            <tbody>
+              {% for s in r.spending %}
+                <tr data-su-slice="{{ s.key }}"><th scope="row"><span class="su-key su-cost-{{ s.key }}" aria-hidden="true"></span>{{ s.label }}{% if s.missing %}<small>Not known: {{ s.missing|join(', ')|lower }}</small>{% endif %}</th>
+                  <td>{% if s.known %}{{ s[key]|money(r.currency) }}{% elif s.included %}Included in living{% else %}Not known{% endif %}</td>
+                  <td>{% for b in s.basis %}<span class="su-basis is-{{ b }}">{{ {'entered': 'Your estimate', 'verified': 'Official, verified', 'unverified': 'Official, not verified'}[b] }}</span>{% else %}<span class="text-muted">–</span>{% endfor %}</td></tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr><th scope="row">Total of known costs</th><td>{{ total|money(r.currency) }}</td><td></td></tr></tfoot>
+          </table></div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}

@@ -1,0 +1,40 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge %}
+{% from "macros/admin.html" import filter_bar, select_filter with context %}
+{% from "macros/expert.html" import review_form with context %}
+{% block title %}Document reviews{% endblock %}
+{% block page_title %}Document reviews{% endblock %}
+{% block page_subtitle %}Uploaded files across all students. Experts review their own students; administrators can review any file.{% endblock %}
+{% block content %}
+{% call filter_bar('admin.documents', q, 'Student or document name') %}
+  {{ select_filter('status', 'Status', statuses.items(), status, 'Any status') }}
+  {{ select_filter('category', 'Category', categories.items(), category, 'Any category') }}
+{% endcall %}
+<section class="dashboard-card">
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">Document</th><th scope="col">Student</th><th scope="col">Category</th><th scope="col">Status</th><th scope="col">Uploaded</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for d in page.items %}
+          <tr>
+            <td class="cell-main"><a href="{{ url_for('admin.document_detail', document_id=d.id) }}">{{ d.title }}</a><span class="cell-sub">{{ d.original_filename }} · {{ d.size_bytes|file_size }}</span>
+              <div class="table-review">{{ review_form(d, request.full_path, 'admin.document_review') }}</div></td>
+            <td><a href="{{ url_for('admin.student_detail', student_id=d.student_id) }}">{{ d.student.full_name }}</a></td>
+            <td>{{ d.category_label }}</td>
+            <td>{{ badge(d.status_label, d.status_tone) }}{% if d.reviewed_by %}<span class="cell-sub">by {{ d.reviewed_by.full_name }}</span>{% endif %}</td>
+            <td class="nowrap">{{ d.uploaded_at|time_ago }}</td>
+            <td class="cell-actions">
+              <a class="icon-btn" href="{{ url_for('admin.document_detail', document_id=d.id) }}" aria-label="Review page for {{ d.title }}" title="Review page">{{ icon('file-check', 16) }}</a>
+              <a class="icon-btn" href="{{ url_for('files.view', document_id=d.id) }}" target="_blank" rel="noopener" aria-label="Open {{ d.title }}">{{ icon('eye', 16) }}</a>
+              <a class="icon-btn" href="{{ url_for('files.download', document_id=d.id) }}" aria-label="Download {{ d.title }}">{{ icon('download', 16) }}</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.documents') }}
+  {% else %}{{ empty_state('No documents match.', None, 'folder') }}{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import progress_bar %}
+{% block title %}Roadmap{% endblock %}
+{% block page_title %}Your roadmap{% endblock %}
+{% block page_subtitle %}Twelve steps from profile to departure. Tick them off as you go.{% endblock %}
+{% block content %}
+<section class="dashboard-card roadmap-summary" aria-labelledby="rm-progress">
+  <div class="card-head"><h2 id="rm-progress" class="card-title">Progress</h2><span class="text-sm text-muted"><span data-roadmap-percent>{{ percent }}</span>% complete</span></div>
+  <div data-roadmap-bar>{{ progress_bar(percent, 'Roadmap progress', 'lg') }}</div>
+  <p class="card-text">Hints appear when your data suggests a step may be done. Nothing is ticked automatically.</p>
+</section>
+
+<ol class="roadmap-track">
+  {% for s in steps %}{% set is_done = s.key in done %}
+    <li class="roadmap-item{% if is_done %} is-done{% endif %}" id="step-{{ s.key }}" data-roadmap-item>
+      <span class="roadmap-marker" aria-hidden="true">{% if is_done %}{{ icon('check', 14) }}{% else %}{{ loop.index }}{% endif %}</span>
+      <div class="roadmap-content">
+        <h2 class="roadmap-title">{{ s.title }}</h2>
+        <p class="roadmap-text">{{ s.summary }}</p>
+        {% if hints.get(s.key) and not is_done %}<p class="roadmap-hint">{{ icon('sparkle', 14) }} {{ hints[s.key] }}</p>{% endif %}
+        {% set links = {
+          'profile': ('Update profile', url_for('student.profile')),
+          'destinations': ('Explore destinations', url_for('main.destinations')),
+          'shortlist': ('Browse programs', url_for('student.programs')),
+          'requirements': ('Open shortlist', url_for('student.shortlist')),
+          'tests': ('Update test details', url_for('student.profile_step', step=4)),
+          'scholarships': ('Find scholarships', url_for('student.scholarships')),
+          'documents': ('Document checklist', url_for('main.checklist')),
+          'apply': ('Track applications', url_for('student.applications')),
+          'decisions': ('Track applications', url_for('student.applications')),
+          'offer': ('Compare programs', url_for('student.compare')),
+          'visa': ('Open the Visa Center', url_for('student.visa')),
+          'departure': ('Plan your arrival', url_for('student.arrival')),
+        } %}
+        {% if links.get(s.key) %}<a class="roadmap-link" href="{{ links[s.key][1] }}">{{ links[s.key][0] }} {{ icon('arrow-right', 14) }}</a>{% endif %}
+      </div>
+      <form method="post" action="{{ url_for('student.roadmap_step', key=s.key) }}" class="roadmap-form" data-roadmap-form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="complete" value="{{ '0' if is_done else '1' }}">
+        <button class="btn btn-sm {{ 'btn-ghost' if is_done else 'btn-secondary' }}" type="submit" aria-pressed="{{ 'true' if is_done else 'false' }}">
+          {{ 'Mark as not done' if is_done else 'Mark as done' }}<span class="visually-hidden">: {{ s.title }}</span>
+        </button>
+      </form>
+    </li>
+  {% endfor %}
+</ol>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student.js') }}" defer></script>{% endblock %}

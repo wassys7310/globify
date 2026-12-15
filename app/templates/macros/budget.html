@@ -1,0 +1,211 @@
+{# Cost & Budget Planner components, shared by the planner, the comparison, the student dashboard and catalogue pages.
+   Charts are HTML/CSS like the rest of the site: every bar has its value next to it, so nothing depends on colour. #}
+{% from "macros/ui.html" import badge, empty_state %}
+{% from "macros/catalog.html" import external_link %}
+
+{% set FUNDING = {'awards': 'Confirmed scholarships', 'budget': 'Your budget', 'gap': 'Funding gap', 'open': 'Not yet funded'} %}
+
+{% macro approx(r, amount) -%}
+  {% if r.currency != r.input.budget_currency and r.rate %}<span class="approx">≈ {{ r.in_budget_currency(amount)|money(r.input.budget_currency) }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro origin_badge(line) -%}
+  {% if line.origin == 'entered' %}{{ badge('Entered by you', 'neutral') }}
+  {% elif line.origin == 'listed' %}{{ badge('Verified', 'success') if line.verified else badge('Not yet verified', 'warning') }}
+  {% else %}{{ badge('Not available', 'neutral') }}{% endif %}
+{%- endmacro %}
+
+{% macro verdict(r, h, title) %}
+  {% set tone = {'covered': 'success', 'gap': 'danger'}.get(h.state, 'info') %}
+  <div class="verdict verdict-{{ tone }}">
+    {{ icon({'covered': 'check', 'gap': 'alert'}.get(h.state, 'help'), 18) }}
+    <div>
+      <span class="verdict-scope">{{ title }}</span>
+      {% if h.state == 'covered' %}
+        <strong>Your budget covers the estimate</strong>
+        <p>{{ h.difference|money(r.currency) }} left over. {{ approx(r, h.difference) }}</p>
+        {% if r.uses_minimum %}<p>Based on the official minimum for living costs. You may need more.</p>{% endif %}
+        {% if r.left_out %}<p>Not included yet: {{ r.left_out|join(', ')|lower }}.</p>{% endif %}
+      {% elif h.state == 'gap' %}
+        <strong>Funding gap of {{ 'at least ' if h.at_least }}{{ h.difference|money(r.currency) }}</strong>
+        <p>{{ approx(r, h.difference) }}{% if h.at_least %} Some costs are still missing ({{ h.missing|join(', ') }}), so the real gap is larger.{% endif %}</p>
+      {% else %}
+        <strong>Insufficient information</strong>
+        <p>{{ h.reason }}</p>
+      {% endif %}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro summary(r) %}
+  <h2 class="card-title">Your estimate</h2>
+  <dl class="calc-totals">
+    <div><dt>Monthly living costs</dt><dd>{{ r.monthly|money(r.currency) }}{{ approx(r, r.monthly) }}</dd></div>
+    <div><dt>Annual costs <span class="text-muted">(first study year, no one-off costs)</span></dt><dd>{{ r.annual|money(r.currency) }}{{ approx(r, r.annual) }}</dd></div>
+    <div><dt>One-off costs</dt><dd>{{ r.one_off|money(r.currency) }}{{ approx(r, r.one_off) }}</dd></div>
+    <div class="calc-total"><dt>First-year total</dt><dd>{{ r.first_year.costs|money(r.currency) }}{{ approx(r, r.first_year.costs) }}</dd></div>
+    <div class="calc-total"><dt>Full degree{% if r.full.months %} <span class="text-muted">({{ r.full.months }} months)</span>{% endif %}</dt>
+      <dd>{% if r.full.months %}{{ r.full.costs|money(r.currency) }}{{ approx(r, r.full.costs) }}{% else %}<span class="calc-unknown">Add a duration</span>{% endif %}</dd></div>
+  </dl>
+  {% if r.first_year.missing %}
+    <p class="calc-missing">{{ icon('info', 15) }} <span>Not included because no figure is known: <strong>{{ r.first_year.missing|join(', ') }}</strong>. The real total is higher.</span></p>
+  {% endif %}
+  <p class="calc-disclaimer">{{ icon('info', 15) }} Estimate only. Actual costs vary.</p>
+{% endmacro %}
+
+{% macro rate_note(r) %}
+  {% if r.currency != r.input.budget_currency or r.rates.rate_date %}
+  <p class="rate-note">{{ icon('globe', 15) }}
+    <span>{% if r.currency != r.input.budget_currency and r.rate %}
+      1 {{ r.currency }} = {{ '{:,.4g}'.format(r.rate) if r.rate < 100 else '{:,.2f}'.format(r.rate) }} {{ r.input.budget_currency }}, {{ external_link(r.rates.source_url, r.rates.source) }} reference rate of <strong>{{ r.rates.rate_date|date }}</strong>{% if r.rates.is_stale %} (more than a week old){% endif %}. Banks and card providers use their own rates and fees.
+    {% elif r.currency != r.input.budget_currency %}
+      No exchange rate is available between {{ r.currency }} and {{ r.input.budget_currency }}, so nothing is converted. {% if r.rates.rate_date %}The {{ r.rates.source }} does not publish one for every currency.{% else %}Rates have not been downloaded yet.{% endif %}
+    {% else %}Exchange rates, where used, are {{ external_link(r.rates.source_url, r.rates.source) }} reference rates of {{ r.rates.rate_date|date }}.{% endif %}</span></p>
+  {% endif %}
+{% endmacro %}
+
+{# Magnitude bars: one colour, value beside every bar. rows = [(label, amount)] #}
+{% macro cost_bars(rows, currency, title) %}
+  {% set max = (rows|map(attribute=1)|max) if rows else 0 %}
+  {% if max %}
+    <ul class="cost-bars" aria-label="{{ title }}">
+      {% for label, value in rows %}
+        <li title="{{ label }}: {{ value|money(currency) }}">
+          <span class="cost-bar-label">{{ label }}</span>
+          <span class="cost-bar-track" aria-hidden="true"><span class="cost-bar-fill" style="width: {{ ((value / max) * 100)|round(1) }}%"></span></span>
+          <span class="cost-bar-value">{{ value|money(currency) }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}<p class="text-muted text-sm">No costs are known yet.</p>{% endif %}
+{% endmacro %}
+
+{# How the cost is paid for: confirmed scholarships, then the budget, then what is left. #}
+{% macro funding_bar(r, h) %}
+  {% if h.costs %}
+    {% set from_budget = [h.budget or 0, h.net]|min %}
+    {% set rest = h.net - from_budget %}
+    {% set parts = [('awards', h.funding), ('budget', from_budget), ('gap' if h.budget is not none else 'open', rest)] %}
+    <div class="stack-bar" aria-hidden="true">
+      {% for key, value in parts if value > 0.005 %}<span class="stack-part is-{{ key }}" style="flex-grow: {{ ((value / h.costs) * 1000)|round(1) }}" title="{{ FUNDING[key] }}: {{ value|money(r.currency) }}"></span>{% endfor %}
+    </div>
+    <ul class="stack-legend" aria-label="How the estimated cost is funded">
+      {% for key, value in parts if value > 0.005 or key == 'awards' %}
+        <li><span class="stack-key is-{{ key }}" aria-hidden="true"></span><span>{{ FUNDING[key] }}</span><strong>{{ value|money(r.currency) }}</strong></li>
+      {% endfor %}
+    </ul>
+  {% else %}<p class="text-muted text-sm">Funding appears here once there are costs to fund.</p>{% endif %}
+{% endmacro %}
+
+{% macro cost_table(r) %}
+  {% set full = r.full.months %}
+  {% set periods = {'monthly': 'per month', 'annual': 'per year', 'once': 'one-off'} %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Cost breakdown with sources">
+    <table class="table cost-table">
+      <caption class="visually-hidden">Every cost, its amount, totals and where the figure comes from</caption>
+      <thead><tr><th scope="col">Cost</th><th scope="col" class="num">Amount</th><th scope="col" class="num">First year</th>{% if full %}<th scope="col" class="num">Full degree</th>{% endif %}<th scope="col">Where it comes from</th></tr></thead>
+      <tbody>
+        {% for line in r.lines %}
+          <tr{% if not line.known %} class="is-missing"{% endif %}>
+            <th scope="row">{{ line.label }}</th>
+            {% if line.known %}
+              <td class="num">{{ line.amount|money(r.currency) }} <span class="text-muted text-sm">{{ periods[line.period] }}</span></td>
+              <td class="num">{{ line.first_year|money(r.currency) }}</td>{% if full %}<td class="num">{{ line.total|money(r.currency) }}</td>{% endif %}
+            {% else %}<td class="num">Not available</td><td class="num">—</td>{% if full %}<td class="num">—</td>{% endif %}{% endif %}
+            <td>{{ origin_badge(line) }}
+              {% if line.origin == 'listed' %}<span class="cost-source">{{ external_link(line.source_url, line.source) or line.source }}{% if line.verified and line.figure %} · checked {{ line.figure.last_verified|date }}{% endif %}
+                {% if line.figure and line.figure.currency != r.currency %} · listed as {{ line.figure.amount|money(line.figure.currency) }} {{ line.figure.period_label }}{% endif %}
+                {% if line.figure and line.figure.applicant_group %} · {{ line.figure.applicant_group }}{% endif %}
+                {% if line.figure and line.figure.note %}<br>{{ line.figure.note }}{% endif %}</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><th scope="row">Total of known costs</th><td></td><td class="num">{{ r.first_year.costs|money(r.currency) }}</td>{% if full %}<td class="num">{{ r.full.costs|money(r.currency) }}</td>{% endif %}<td></td></tr></tfoot>
+    </table>
+  </div>
+{% endmacro %}
+
+{% macro award_uses(r) %}
+  {% if r.awards %}
+    <ul class="award-uses">
+      {% for use in r.awards %}
+        <li>{{ icon('check' if use.used else 'info', 16) }}
+          <span><strong>{{ use.award.title }}</strong>
+            {% if use.used %}pays {{ use.first_year|money(r.currency) }} of the first year{% if r.full.months %} and {{ use.total|money(r.currency) }} of the full degree{% endif %}. <span class="text-muted">Awarded {{ use.award.awarded_on|date }}, as recorded by you.</span>
+            {% else %}<span class="text-muted">{{ use.reason }}</span>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro possible_list(possible) %}
+  {% if possible %}
+    <h3 class="budget-sub">Scholarships listed for this option</h3>
+    <p class="text-muted text-sm">For information only. These are never subtracted: nothing here says you are eligible or will be awarded one.</p>
+    <ul class="possible-list">
+      {% for s in possible %}
+        <li><a href="{{ url_for('scholarships.detail', scholarship_id=s.id) }}">{{ s.name }}</a>
+          <span class="text-muted text-sm">{{ s.scope }}{% for b in s.benefits if b.is_verified and b.status != 'not_covered' %} · {{ b.item_label }}: {{ b.status_label|lower }}{% if b.detail %} ({{ b.detail }}){% endif %}{% else %} · Coverage amounts not verified{% endfor %}</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endmacro %}
+
+{% macro details(r, possible=()) %}
+  {% set scope = 'Full degree' if r.full.months else 'First year' %}
+  <div class="budget-grid">
+    <section class="card" aria-labelledby="breakdown-title">
+      <h2 class="card-title" id="breakdown-title">Cost breakdown <span class="text-muted">· {{ scope }}, {{ r.currency }}</span></h2>
+      {{ cost_bars(r.breakdown, r.currency, 'Cost breakdown, ' ~ scope|lower) }}
+    </section>
+    <section class="card" aria-labelledby="funding-title">
+      <h2 class="card-title" id="funding-title">Funding <span class="text-muted">· {{ scope }}, {{ r.currency }}</span></h2>
+      {{ funding_bar(r, r.horizon) }}
+      {% if current_user.is_authenticated and current_user.is_student %}
+        {{ award_uses(r) }}
+        <p class="text-sm"><a href="{{ url_for('student.budget_award_new') }}">Record a scholarship you have been awarded</a></p>
+      {% elif not current_user.is_authenticated %}
+        <p class="text-muted text-sm">Scholarships are counted only when they are in your own records as awarded. <a href="{{ url_for('auth.login', next=url_for('student.budget')) }}">Log in</a> to add yours.</p>
+      {% endif %}
+      {{ possible_list(possible) }}
+    </section>
+    {% if r.years %}
+    <section class="card" aria-labelledby="years-title">
+      <h2 class="card-title" id="years-title">Cost by study year <span class="text-muted">· before funding, {{ r.currency }}</span></h2>
+      {{ cost_bars(r.years, r.currency, 'Cost by study year') }}
+      <p class="text-muted text-sm">At today's prices. One-off costs are in year 1.</p>
+    </section>
+    {% endif %}
+  </div>
+  <section class="card budget-sources" aria-labelledby="sources-title">
+    <h2 class="card-title" id="sources-title">All costs and their sources</h2>
+    {% if r.uses_unverified %}<p class="calc-missing">{{ icon('info', 15) }} <span>Figures marked “Not yet verified” have an official source, but {{ app_name }} has not confirmed them. Check the source before you rely on them.</span></p>{% endif %}
+    {{ cost_table(r) }}
+    {% if r.notes %}<ul class="budget-notes">{% for note in r.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    {{ rate_note(r) }}
+    <details class="budget-rules"><summary>How this is calculated</summary>
+      <ul>
+        <li>Living costs are counted for every month of the course.</li>
+        <li>Tuition is counted per 12 months, and at least one full year for a chosen program. Your university may bill differently.</li>
+        <li>One-off costs are counted once, in the first year. Price rises are not included.</li>
+        <li>A yearly budget is multiplied by the length of the course for the full-degree result.</li>
+        <li>“Covers the estimate” appears only when tuition, accommodation, food, transport and health insurance are all known.</li>
+      </ul></details>
+  </section>
+{% endmacro %}
+
+{# Listed figures on country, university and program pages. #}
+{% macro figure_list(figures) %}
+  {% if figures %}
+    <div class="hub-card cost-figures">
+      <h3 class="hub-sub">Listed amounts</h3>
+      <dl class="figure-list">
+        {% for f in figures %}
+          <div><dt>{{ f.category_label }}{% if f.accommodation_label %} ({{ f.accommodation_label|lower }}){% endif %}{% if f.degree_level %} ({{ f.degree_level }}){% endif %}</dt>
+            <dd><strong>{{ f.amount|money(f.currency) }} {{ f.period_label }}</strong> {{ badge(f.status_label, 'success' if f.is_verified else 'warning') }}
+              <span class="cost-source">{% if f.applicant_group %}{{ f.applicant_group }} · {% endif %}{% if f.note %}{{ f.note }} {% endif %}Source: {{ external_link(f.official_url, f.source_label or None) }}</span></dd></div>
+        {% endfor %}
+      </dl>
+    </div>
+  {% endif %}
+{% endmacro %}

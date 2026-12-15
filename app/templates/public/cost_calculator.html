@@ -1,0 +1,136 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% from "macros/budget.html" import summary, verdict, details with context %}
+{% block title %}Cost & budget planner{% endblock %}
+{% block meta_description %}Estimate monthly, first-year and full-degree study abroad costs, and see whether your budget and scholarships cover them.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/budget.css') }}">{% endblock %}
+{% set student = current_user.is_authenticated and current_user.is_student %}
+{% set listed = {} %}
+{% for line in r.lines if line.origin == 'listed' %}{% set _ = listed.update({'living_total' if line.name == 'proof_of_funds' else line.name: line}) %}{% endfor %}
+
+{% macro amount_field(name, label, hint, help=None) %}
+  {% set line = listed.get(name) %}
+  {% set described = help or line %}
+  <div class="form-group{% if name in inp.errors %} has-error{% endif %}">
+    <label class="form-label" for="calc-{{ name }}">{{ label }} <span class="text-muted">({{ hint }})</span></label>
+    <input class="input" type="number" id="calc-{{ name }}" name="{{ name }}" min="0" step="any" inputmode="decimal"
+           value="{{ inp.raw.get(name) or plain(inp.paid if name == 'paid' else inp.entered.get(name)) or '' }}" placeholder="{{ plain(line.amount|round) if line else '' }}"
+           {% if name in inp.errors %}aria-invalid="true"{% endif %}
+           {% if described or name in inp.errors %}aria-describedby="{{ 'calc-' ~ name ~ '-help' if described }}{{ ' calc-' ~ name ~ '-error' if name in inp.errors }}"{% endif %}>
+    {% if described %}<p class="form-help" id="calc-{{ name }}-help">{% if line %}Leave empty to use the listed {{ line.amount|money(r.currency) }} ({{ 'verified' if line.verified else 'not yet verified' }}).{% else %}{{ help }}{% endif %}</p>{% endif %}
+    {% if name in inp.errors %}<p class="form-error" id="calc-{{ name }}-error">{{ inp.errors[name] }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro choice(name, label, options, current, empty, help=None) %}
+  <div class="form-group{% if name in inp.errors %} has-error{% endif %}">
+    <label class="form-label" for="plan-{{ name }}">{{ label }}</label>
+    <select class="input select" id="plan-{{ name }}" name="{{ name }}" {% if name in inp.errors %}aria-invalid="true" aria-describedby="plan-{{ name }}-error"{% elif help %}aria-describedby="plan-{{ name }}-help"{% endif %}>
+      {% if empty is not none %}<option value="">{{ empty }}</option>{% endif %}
+      {% for o in options %}<option value="{{ o[0] }}"{% if o|length > 2 and o[2] %} data-months="{{ o[2] }}"{% endif %}{% if o[0]|string == current|string %} selected{% endif %}>{{ o[1] }}</option>{% endfor %}
+    </select>
+    {% if help %}<p class="form-help" id="plan-{{ name }}-help">{{ help }}</p>{% endif %}
+    {% if name in inp.errors %}<p class="form-error" id="plan-{{ name }}-error">{{ inp.errors[name] }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{% block content %}
+{% call page_header("Cost & budget planner", "Choose where you want to study, add the figures you know and see what a year and the full degree may cost, and whether your budget covers it.", [("Home", url_for('main.index')), ("Cost & budget planner", None)]) %}
+  <p class="planner-links">
+    <a class="btn btn-secondary btn-sm" href="{{ url_for('main.cost_compare', country=inp.country.slug if inp.country else None) }}">{{ icon('columns', 15) }} Compare countries</a>
+    {% if student %}<a class="btn btn-secondary btn-sm" href="{{ url_for('student.budget') }}">{{ icon('wallet', 15) }} My saved plans</a>{% endif %}
+  </p>
+{% endcall %}
+{% set periods = {'monthly': 'per month', 'annual': 'per year', 'once': 'one-off'} %}
+<section class="section-tight">
+  <div class="container">
+    {% if plan %}<div class="alert alert-info" role="status">{{ icon('edit') }}<div><strong>You are editing “{{ plan.name }}”.</strong><p>Press “Save changes” when you are done. Nothing is changed until then.</p></div></div>{% endif %}
+    {% if inp.errors %}<div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please fix the highlighted fields.</strong><p>They are left out of the estimate until then.</p></div></div>{% endif %}
+    <div class="calc-layout">
+    <form class="card calc-form" id="planner-form" method="get" action="{{ url_for('main.cost_calculator') }}" data-calculator data-options-url="{{ url_for('main.cost_options') }}" novalidate>
+      {% if plan %}<input type="hidden" name="plan" value="{{ plan.id }}">{% endif %}
+      <fieldset class="form-section">
+        <legend class="form-legend">Where and what you want to study</legend>
+        <div class="calc-grid">
+          {{ choice('country', 'Country', countries|map(attribute='slug')|list|zip_pairs(countries|map(attribute='name')|list), inp.country.slug if inp.country else '', 'Choose a country') }}
+          {{ choice('university', 'University', universities, inp.university.id if inp.university else '', 'Any university' if inp.country else 'Choose a country first') }}
+          {{ choice('program', 'Program', programs, inp.program.id if inp.program else '', 'Any program' if inp.university else 'Choose a university first') }}
+          <div class="form-group{% if 'duration' in inp.errors %} has-error{% endif %}">
+            <label class="form-label" for="plan-duration">Course duration <span class="text-muted">(months)</span></label>
+            <input class="input" type="number" id="plan-duration" name="duration" min="1" max="{{ max_duration }}" step="1" inputmode="numeric" value="{{ inp.raw.get('duration') or inp.duration or '' }}" placeholder="{{ inp.program.duration_months or '' if inp.program else '' }}" aria-describedby="plan-duration-help">
+            <p class="form-help" id="plan-duration-help">{% if inp.program and inp.program.duration_months %}Leave empty to use the {{ inp.program.duration_months }} months listed for this program{{ '' if inp.program.is_verified else ' (not yet verified)' }}.{% else %}For example 24 for a two-year master's.{% endif %}</p>
+            {% if 'duration' in inp.errors %}<p class="form-error">{{ inp.errors.duration }}</p>{% endif %}
+          </div>
+          {{ choice('accommodation', 'Accommodation preference', accommodation.items(), inp.accommodation, 'No preference') }}
+          {{ choice('currency', 'Currency of the costs', currencies|zip_pairs(currencies), '' if inp.auto_currency else inp.currency, 'Destination currency (' ~ (inp.country.currency if inp.country and inp.country.currency else 'EUR') ~ ')') }}
+        </div>
+        <noscript><p class="form-help">After choosing a country or university, press Calculate to load its universities or programs.</p></noscript>
+      </fieldset>
+      <fieldset class="form-section calc-group">
+        <legend class="form-legend">Your available budget</legend>
+        <div class="calc-grid">
+          <div class="form-group{% if 'budget' in inp.errors %} has-error{% endif %}">
+            <label class="form-label" for="plan-budget">Budget</label>
+            <input class="input" type="number" id="plan-budget" name="budget" min="0" step="any" inputmode="decimal" value="{{ inp.raw.get('budget') or plain(inp.budget) or '' }}" aria-describedby="plan-budget-help">
+            <p class="form-help" id="plan-budget-help">Savings, family support and loans. Leave scholarships out.</p>
+            {% if 'budget' in inp.errors %}<p class="form-error">{{ inp.errors.budget }}</p>{% endif %}
+          </div>
+          <div class="form-row budget-unit">
+            {{ choice('budget_currency', 'Budget currency', currencies|zip_pairs(currencies), inp.budget_currency, None) }}
+            {{ choice('budget_period', 'This is', budget_periods.items(), inp.budget_period, None) }}
+          </div>
+          {{ amount_field('paid', 'Already paid', 'optional', 'Deposits or fees you have already paid, in the currency of the costs. Used for remaining expenses.') }}
+        </div>
+      </fieldset>
+      {% for group, title in [('annual', 'Yearly costs'), ('monthly', 'Monthly living costs'), ('once', 'One-off costs')] %}
+        <fieldset class="form-section calc-group">
+          <legend class="form-legend">{{ title }}</legend>
+          {% if group == 'annual' %}<p class="form-note">{{ icon('info', 14) }} Type the figures you find on official pages. Leave a field empty if you don't know it, and enter 0 if there is no cost.</p>{% endif %}
+          <div class="calc-grid">
+            {% for f in fields if f.period == group %}{{ amount_field(f.name, f.label, periods[f.period], f.help) }}{% endfor %}
+            {% if group == 'monthly' %}{{ amount_field('living_total', 'All living costs in one figure', 'per month', 'Use this instead of the fields above if you only know a total.') }}{% endif %}
+          </div>
+        </fieldset>
+      {% endfor %}
+      <div class="calc-actions">
+        <button class="btn btn-primary" type="submit">Calculate</button>
+        <a class="btn btn-ghost" href="{{ url_for('main.cost_calculator') }}">Reset</a>
+      </div>
+    </form>
+
+    <aside class="calc-aside" aria-label="Estimate">
+      <div class="card calc-summary">
+        <div id="budget-summary">{{ summary(r) }}{{ verdict(r, r.first_year, 'First year') }}{{ verdict(r, r.full, 'Full degree') }}</div>
+        <p class="visually-hidden" role="status" data-budget-status></p>
+      </div>
+      <div class="card">
+        {% if student %}
+          <h2 class="card-title">{{ 'Save your changes' if plan else 'Save this plan' }}</h2>
+          <div class="form-group"><label class="form-label" for="plan-name">Plan name</label>
+            <input class="input" id="plan-name" name="name" form="planner-form" maxlength="120" value="{{ plan_name }}" placeholder="{{ inp.title }}" autocomplete="off"></div>
+          {# The CSRF token is the value of the button, so it is sent only when the form is POSTed to save. #}
+          {% if plan %}<button class="btn btn-primary btn-block" type="submit" form="planner-form" formmethod="post" formaction="{{ url_for('student.budget_update', plan_id=plan.id) }}" name="csrf_token" value="{{ csrf_token() }}">Save changes</button>{% endif %}
+          <button class="btn {{ 'btn-ghost' if plan else 'btn-primary' }} btn-block" type="submit" form="planner-form" formmethod="post" formaction="{{ url_for('student.budget_save') }}" name="csrf_token" value="{{ csrf_token() }}">{{ 'Save as a new plan' if plan else 'Save plan' }}</button>
+        {% elif not current_user.is_authenticated %}
+          <h2 class="card-title">Keep this plan</h2>
+          <p class="card-text">With a free account you can save plans, edit them later and count scholarships you have been awarded.</p>
+          <p class="card-text"><a class="btn btn-secondary btn-block" href="{{ url_for('auth.login', next=request.full_path.rstrip('?')) }}" data-login-link>Log in to save</a></p>
+        {% else %}
+          <h2 class="card-title">Saving plans</h2><p class="card-text">Plans can be saved from a student account.</p>
+        {% endif %}
+      </div>
+      <div class="card">
+        <h2 class="card-title">Where to find figures</h2>
+        <ul class="plain-list">
+          <li>{{ icon('university', 16) }} <span>Tuition: the official program page, for your applicant group.</span></li>
+          <li>{{ icon('home', 16) }} <span>Rent: university housing offices and local listings.</span></li>
+          <li>{{ icon('shield', 16) }} <span>Visa fees and proof of funds: the official immigration website.</span></li>
+        </ul>
+      </div>
+    </aside>
+    </div>
+    <div id="budget-details">{{ details(r, possible) }}</div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/calculator.js') }}" defer></script>{% endblock %}

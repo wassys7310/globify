@@ -1,0 +1,38 @@
+{% extends "layouts/auth.html" %}
+{% from "macros/forms.html" import render_field, render_password, render_checkbox %}
+{% block title %}Create your account{% endblock %}
+{% block content %}
+<h1 class="auth-title">Create your student account</h1>
+<p class="auth-subtitle">You can refine everything later in your profile.</p>
+
+<form method="post" novalidate data-validate class="form">
+  {{ form.hidden_tag() }}
+  <fieldset class="form-section">
+    <legend class="form-legend">Account</legend>
+    {{ render_field(form.full_name, placeholder="Your full name", autocomplete="name") }}
+    {{ render_field(form.email, placeholder="you@example.com", autocomplete="email") }}
+    <div class="form-row">
+      {{ render_password(form.password, autocomplete="new-password", help="At least 8 characters, with a letter and a number.") }}
+      {{ render_password(form.confirm_password, autocomplete="new-password", match="#password") }}
+    </div>
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend class="form-legend">About you</legend>
+    <div class="form-row">
+      {{ render_field(form.country, placeholder="e.g. India", autocomplete="country-name", list="country-options") }}
+      {{ render_field(form.phone, placeholder="+91 98765 43210", autocomplete="tel", type="tel") }}
+    </div>
+    <datalist id="country-options">{% for c in countries %}<option value="{{ c }}">{% endfor %}</datalist>
+    {{ render_field(form.current_education) }}
+    <div class="form-row">
+      {{ render_field(form.field_of_study, placeholder="e.g. Computer Engineering") }}
+      {{ render_field(form.graduation_year, placeholder="e.g. 2025", inputmode="numeric") }}
+    </div>
+  </fieldset>
+
+  {{ render_checkbox(form.accept_terms) }}
+  <button class="btn btn-primary btn-block btn-lg" type="submit" data-loading-text="Creating account…">Create account</button>
+</form>
+<p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}

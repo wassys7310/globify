@@ -1,0 +1,27 @@
+{% from "macros/ui.html" import badge, progress_bar %}
+
+{% macro deadline_chip(app, today) %}
+  {% if app.personal_deadline %}
+    {% set d = (app.personal_deadline - today).days %}
+    {% if not app.deadline_active %}<span class="deadline-chip">{{ icon('check', 13) if app.submitted_on else icon('calendar', 13) }} {{ ('Submitted ' ~ app.submitted_on|date('%d %b')) if app.submitted_on else app.personal_deadline|date('%d %b %Y') }}</span>
+    {% elif d < 0 %}<span class="deadline-chip is-overdue">{{ icon('alert', 13) }} {{ -d }} day{{ '' if d == -1 else 's' }} overdue</span>
+    {% elif d == 0 %}<span class="deadline-chip is-soon">{{ icon('clock', 13) }} Today</span>
+    {% elif d <= 14 %}<span class="deadline-chip is-soon">{{ icon('clock', 13) }} {{ d }} day{{ '' if d == 1 else 's' }} left</span>
+    {% else %}<span class="deadline-chip">{{ icon('calendar', 13) }} {{ app.personal_deadline|date('%d %b %Y') }}</span>{% endif %}
+  {% else %}<span class="deadline-chip is-empty">No target date</span>{% endif %}
+{% endmacro %}
+
+{% macro application_row(app, today) %}
+  <li class="app-row">
+    <span class="uni-logo" aria-hidden="true">{{ app.program.university.logo_initials }}</span>
+    <div class="app-main">
+      <a class="list-title" href="{{ url_for('student.application_detail', application_id=app.id) }}">{{ app.program.name }}</a>
+      <span class="list-meta">{{ app.program.university.name }} · {{ app.program.university.country.name }}</span>
+      <div class="app-progress">{{ progress_bar(app.progress_percent, 'Progress for ' ~ app.program.name, 'sm') }}<span class="text-sm text-muted">{{ app.progress_percent }}%</span></div>
+    </div>
+    <div class="app-side">
+      {{ badge(app.status_label, app.status_tone) }}
+      {{ deadline_chip(app, today) }}
+    </div>
+  </li>
+{% endmacro %}

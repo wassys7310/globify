@@ -1,0 +1,45 @@
+{% set student_tools = not current_user.is_authenticated or current_user.is_student %}
+{% macro column(heading, links) %}
+  <div>
+    <h2 class="footer-heading">{{ heading }}</h2>
+    <ul>{% for label, href in links if href %}<li><a href="{{ href }}">{{ label }}</a></li>{% endfor %}</ul>
+  </div>
+{% endmacro %}
+{# Guide topics are linked only while matching guides are published (same source as the navbar). #}
+{% set topics = {} %}
+{% for group in public_menu() if group.key == 'prepare' %}{% for item in group.links %}{% set _ = topics.update({item.label: item.url}) %}{% endfor %}{% endfor %}
+<footer class="footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="{{ url_for('main.index') }}">{% include "partials/_brand_mark.html" %}{{ app_name }}</a>
+      <p>Research destinations, universities, programs and scholarships, plan your costs and keep every application organised in one place.</p>
+      <a class="footer-cta" href="{{ url_for('finder.index') }}">{{ icon('compass', 18) }}<span>Find my options</span>{{ icon('arrow-right', 16) }}</a>
+    </div>
+    <nav class="footer-nav" aria-label="Footer">
+      {{ column('Explore', [
+        ('Countries', url_for('main.destinations')), ('Universities', url_for('universities.index')),
+        ('Programs', url_for('programs.index')), ('Scholarships', url_for('scholarships.index'))]) }}
+      {{ column('Plan', [
+        ('Cost & budget planner', url_for('main.cost_calculator')),
+        ('Compare country costs', url_for('main.cost_compare')),
+        ('Roadmap', url_for('student.roadmap') if student_tools else None),
+        ('Application checklist', url_for('main.checklist')),
+        ('Application tracker', url_for('student.applications') if student_tools else None)]) }}
+      {{ column('Prepare', [
+        ('Guides', url_for('main.guides')), ('Visa information', topics.get('Visa')),
+        ('Student life', topics.get('Student life')), ('FAQs', url_for('main.faqs'))]) }}
+      {{ column('Company', [
+        ('About', url_for('main.about')), ('Experts', url_for('main.experts')), ('Contact', url_for('main.contact'))]) }}
+      {{ column('Legal', [
+        ('Privacy', url_for('main.privacy')), ('Terms', url_for('main.terms')), ('Cookies', url_for('main.cookies')),
+        ('Data disclaimer', url_for('main.terms') ~ '#disclaimer')]) }}
+    </nav>
+  </div>
+  <div class="container">
+    <p class="footer-disclaimer">{{ icon('shield', 16) }}<span>Information on {{ app_name }} is for guidance. Fees, deadlines, requirements and visa rules change, so always confirm them with the official source. Admission, scholarship and visa decisions are made by the official bodies. Records not yet checked are labelled "Demo data".</span></p>
+    <div class="footer-bottom">
+      <span>&copy; {{ current_year }} {{ app_name }}. All rights reserved.</span>
+      {% include "partials/_credit.html" %}
+    </div>
+  </div>
+</footer>

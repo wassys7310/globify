@@ -1,0 +1,18 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% from "macros/forms.html" import render_field, render_password %}
+{% block title %}New user{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Users', url_for('admin.users')), ('New user', None)]) }}{% endblock %}
+{% block page_title %}New user{% endblock %}
+{% block page_subtitle %}Students can also register themselves. Use this to add experts and administrators.{% endblock %}
+{% block content %}
+<section class="dashboard-card form-card">
+  <form class="form" method="post" novalidate data-validate>
+    {{ form.hidden_tag() }}
+    <div class="form-row">{{ render_field(form.full_name, autocomplete="off") }}{{ render_field(form.email, autocomplete="off") }}</div>
+    {{ render_field(form.role, help="New experts start with new appointment requests paused until their profile is ready.") }}
+    {{ render_password(form.password, autocomplete="new-password", help=form.password.description) }}
+    <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('admin.users') }}">Cancel</a><button class="btn btn-primary" type="submit">Create account</button></div>
+  </form>
+</section>
+{% endblock %}

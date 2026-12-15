@@ -1,0 +1,56 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge %}
+{% from "macros/admin.html" import filter_bar, select_filter, meter with context %}
+{% block title %}Student management{% endblock %}
+{% block page_title %}Student management{% endblock %}
+{% block page_subtitle %}Registration, progress and support for every student. Assign each student to an expert, who then gets access to that student's profile, documents and applications.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('admin.report_download', key='students') }}">{{ icon('download', 16) }} Export CSV</a>{% endblock %}
+{% block content %}
+<div class="mini-stats" role="list" aria-label="Students at a glance">
+  <a role="listitem" class="mini-stat" href="{{ url_for('admin.students') }}"><span class="mini-stat-value">{{ summary.total }}</span><span class="mini-stat-label">Students</span></a>
+  <a role="listitem" class="mini-stat" href="{{ url_for('admin.students', state='active') }}"><span class="mini-stat-value">{{ summary.active }}</span><span class="mini-stat-label">Active accounts</span></a>
+  <a role="listitem" class="mini-stat{% if summary.unassigned %} is-warning{% endif %}" href="{{ url_for('admin.students', expert='none', state='active') }}"><span class="mini-stat-value">{{ summary.unassigned }}</span><span class="mini-stat-label">Without an expert</span></a>
+  <a role="listitem" class="mini-stat" href="{{ url_for('admin.students', docs='pending') }}"><span class="mini-stat-value">{{ summary.pending_docs }}</span><span class="mini-stat-label">With documents to review</span></a>
+</div>
+{% call filter_bar('admin.students', q, 'Name or email') %}
+  {{ select_filter('expert', 'Expert', [('none', 'No expert assigned')] + experts|map(attribute='id')|zip_pairs(experts|map(attribute='full_name')), expert_id, 'Any expert') }}
+  {{ select_filter('state', 'Account', [('active', 'Active'), ('inactive', 'Deactivated')], state, 'Any account status') }}
+  {{ select_filter('apps', 'Applications', [('with', 'Has applications'), ('without', 'No applications yet')], has_apps, 'Any applications') }}
+  {{ select_filter('docs', 'Documents', [('pending', 'Documents waiting for review'), ('rejected', 'Documents needing changes')], docs, 'Any documents') }}
+  <label class="visually-hidden" for="f-sort">Sort</label>
+  <select class="input select input-sm" id="f-sort" name="sort" data-autosubmit>
+    {% for key, label in sorts.items() %}<option value="{{ key }}" {% if key == sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+{% endcall %}
+<section class="dashboard-card table-card">
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table table-interactive">
+      <caption class="visually-hidden">Students, {{ sorts[sort]|lower }}</caption>
+      <thead><tr><th scope="col">Student</th><th scope="col">Registered</th><th scope="col">Profile</th><th scope="col">Applications</th><th scope="col">Documents</th><th scope="col">Expert</th></tr></thead>
+      <tbody>
+        {% for s in page.items %}{% set p = s.student_profile %}{% set dc = doc_counts.get(s.id, {}) %}
+          <tr>
+            <td class="cell-main"><div class="cell-person"><span class="avatar" aria-hidden="true">{{ s.initials }}</span><div><a href="{{ url_for('admin.student_detail', student_id=s.id) }}"><strong>{{ s.full_name }}</strong></a><span class="list-meta">{{ s.email }}</span>
+              <span class="cell-badges">{% if not s.is_active_account %}{{ badge('Deactivated', 'danger') }}{% endif %}{% if s.is_demo %}{{ badge('Demo', 'neutral') }}{% endif %}{% if s.must_change_password %}{{ badge('Temporary password', 'warning') }}{% endif %}</span></div></div></td>
+            <td class="nowrap"><span>{{ s.created_at|date }}</span><span class="cell-sub">{% if s.last_login_at %}Signed in {{ s.last_login_at|time_ago }}{% else %}Never signed in{% endif %}</span></td>
+            <td class="cell-progress">{{ meter(p.completion_percentage(), 'profile complete') }}</td>
+            <td><strong>{{ open_counts.get(s.id, 0) }}</strong> open<span class="cell-sub">{{ app_counts.get(s.id, 0) }} total · {{ saved.get(s.id, 0) }} saved</span></td>
+            <td class="doc-pills">
+              {% if dc %}
+                {% if dc.get('pending_review') %}<span class="pill pill-warning" title="Waiting for review">{{ dc['pending_review'] }} to review</span>{% endif %}
+                {% if dc.get('rejected') %}<span class="pill pill-danger" title="Needs changes">{{ dc['rejected'] }} need changes</span>{% endif %}
+                {% if dc.get('verified') %}<span class="pill pill-success" title="Verified">{{ dc['verified'] }} verified</span>{% endif %}
+              {% else %}<span class="text-muted text-sm">None uploaded</span>{% endif %}
+            </td>
+            <td>{% with student=s, next_url=request.full_path %}{% include "admin/_assign.html" %}{% endwith %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.students') }}
+  {% else %}{{ empty_state('No students match these filters.' if request.args else 'No students yet.', None, 'graduation') }}{% endif %}
+</section>
+<p class="privacy-note">{{ icon('shield', 13) }} Phone numbers, dates of birth and documents are shown only on a student's own page, and only to administrators and the student's assigned expert.</p>
+{% endblock %}

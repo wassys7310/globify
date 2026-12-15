@@ -1,0 +1,23 @@
+{% extends "student/deadlines/_base.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% from "macros/forms.html" import render_field, render_checkbox %}
+{% from "macros/wizard.html" import render_textarea, render_choice_grid %}
+{% set heading = 'Edit reminder' if task else 'Add a reminder' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Deadline Center', url_for('student.deadlines')), ('My reminders', url_for('student.deadline_reminders')), (heading, None)]) }}{% endblock %}
+{% block page_title %}{{ heading }}{% endblock %}
+{% block page_subtitle %}Your own date. It is never shown as an official deadline.{% endblock %}
+{% block content %}
+<form class="dashboard-card form form-card" method="post" novalidate data-validate>
+  {{ form.hidden_tag() }}
+  {% if form.errors %}<div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please fix the highlighted fields.</strong></div></div>{% endif %}
+  {% if task and task.anchor_date %}<p class="dl-note">{{ icon('sparkle', 16) }} <span>This is a recommended date calculated from the official deadline {{ task.anchor_date|date }}. If you change the date, it becomes your own.</span></p>{% endif %}
+  {{ render_field(form.title, placeholder="e.g. Order certified translations") }}
+  <div class="form-row">{{ render_field(form.due_date, type="date") }}{{ render_field(form.category) }}</div>
+  {{ render_field(form.related, help="Choose from the items you saved or track.") }}
+  {{ render_textarea(form.description, None, 3) }}
+  {{ render_checkbox(form.own_days) }}
+  {{ render_choice_grid(form.days, "Used only when the box above is ticked. Otherwise your usual reminder times apply.") }}
+  <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('student.deadline_reminders') }}">Cancel</a><button class="btn btn-primary" type="submit">Save reminder</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge, local_time %}
+{% from "macros/admin.html" import select_filter with context %}
+{% block title %}Appointments{% endblock %}
+{% block page_title %}Appointments{% endblock %}
+{% block page_subtitle %}All consultations. Times are shown in your local time zone.{% endblock %}
+{% block content %}
+<form class="toolbar" method="get" action="{{ url_for('admin.appointments') }}">
+  {{ select_filter('when', 'When', [('upcoming', 'Upcoming'), ('past', 'Past')], when, 'Any time') }}
+  {{ select_filter('status', 'Status', statuses.items(), status, 'Any status') }}
+  <button class="btn btn-secondary btn-sm" type="submit">Filter</button>
+</form>
+<section class="dashboard-card">
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th scope="col">When</th><th scope="col">Type</th><th scope="col">Student</th><th scope="col">Expert</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for a in page.items %}
+          <tr>
+            <td class="nowrap">{{ local_time(a.scheduled_at) }}<span class="cell-sub">{{ a.duration_minutes }} min</span></td>
+            <td>{{ a.consultation_type }}</td>
+            <td><a href="{{ url_for('admin.student_detail', student_id=a.student_id) }}">{{ a.student.full_name }}</a></td>
+            <td><a href="{{ url_for('admin.expert_edit', user_id=a.expert_id) }}">{{ a.expert.full_name }}</a></td>
+            <td>{{ badge(a.status_label, a.status_tone) }}</td>
+            <td class="cell-actions">
+              {% if can_cancel(a) %}
+                <form method="post" action="{{ url_for('admin.appointment_cancel', appointment_id=a.id) }}" data-confirm="Cancel this appointment? The student and expert will both be notified." data-confirm-label="Cancel appointment">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                  <input type="hidden" name="reason" value="Cancelled by an administrator">
+                  <button class="btn btn-ghost btn-sm text-danger" type="submit">Cancel</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.appointments') }}
+  {% else %}{{ empty_state('No appointments match.', None, 'calendar') }}{% endif %}
+</section>
+{% endblock %}

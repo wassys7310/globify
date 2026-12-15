@@ -1,0 +1,53 @@
+{% extends "student/visa/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import breadcrumb, badge, progress_bar %}
+{% from "macros/forms.html" import render_field %}
+{% block title %}Visa documents: {{ case.country.name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Visa Center', url_for('student.visa', case=case.id)), ('Documents', None)]) }}{% endblock %}
+{% block page_title %}Visa documents{% endblock %}
+{% block page_subtitle %}{{ case.country.name }} · {{ case.nationality.demonym }} nationality · {{ guide.category.name if guide.category else 'Visa category not chosen' }}{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.documents') }}">{{ icon('upload', 16) }} My uploaded files</a>{% endblock %}
+{% macro line(e) %}
+  <li class="visa-doc{% if e.is_done %} is-done{% endif %}" id="{{ e.key }}">
+    <div class="visa-doc-head">
+      <div><h3>{{ e.title }}</h3><p class="visa-doc-meta">
+        {% if e.unlisted %}<span>No longer part of the recorded requirements</span>{% elif e.is_personal %}<span>{{ icon('user', 13) }} On your own list, not an official requirement</span>{% elif e.rule.condition %}<span>If it applies: {{ e.rule.condition }}</span>{% elif not e.rule.is_required %}<span>Optional</span>{% else %}<span>Required</span>{% endif %}
+        {% if e.expires_on %}<span class="{{ 'text-danger' if e.is_expired else '' }}">{{ 'Expired' if e.is_expired else 'Expires' }} {{ e.expires_on|date }}</span>{% endif %}
+        {% if e.row and e.row.document %}<a href="{{ url_for('student.documents') }}#doc-{{ e.row.document.id }}">{{ icon('file', 13) }} {{ e.row.document.title }}</a>{% endif %}</p></div>
+      <div class="visa-doc-side">{{ badge(e.status_label, e.tone) }}
+        {% if not e.unlisted and e.status in ('todo', 'prepared') %}<form method="post" action="{{ url_for('student.visa_document_save', case_id=case.id, key=e.key) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="{{ 'todo' if e.is_done else 'prepared' }}"><button class="btn btn-ghost btn-sm" type="submit">{{ 'Mark missing' if e.is_done else 'Mark prepared' }}<span class="visually-hidden">: {{ e.title }}</span></button></form>{% endif %}</div>
+    </div>
+    {% if e.rule %}{% if e.rule.is_outdated %}<p class="visa-text">This requirement is marked as outdated and is being checked again. Use the official page.</p>{% elif e.rule.detail %}<p class="visa-text">{{ e.rule.detail }}</p>{% endif %}{{ v.source(e.rule) }}{% endif %}
+    {% if e.row and e.row.notes %}<p class="visa-note"><strong>Your note:</strong> {{ e.row.notes }}</p>{% endif %}
+    <details class="visa-edit"><summary>Status, expiry, file and notes<span class="visually-hidden"> for {{ e.title }}</span></summary>
+      <form method="post" action="{{ url_for('student.visa_document_save', case_id=case.id, key=e.key) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="visa-edit-grid">
+          <div class="form-group"><label class="form-label" for="s-{{ e.key }}">Status</label><select class="input select" id="s-{{ e.key }}" name="status">{% for k, label in statuses.items() %}<option value="{{ k }}"{% if k == e.status %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+          <div class="form-group"><label class="form-label" for="x-{{ e.key }}">Expiry date</label><input class="input" type="date" id="x-{{ e.key }}" name="expires_on" value="{{ e.expires_on.isoformat() if e.expires_on else '' }}"></div>
+          <div class="form-group"><label class="form-label" for="d-{{ e.key }}">File from your documents</label><select class="input select" id="d-{{ e.key }}" name="document_id"><option value="">No file linked</option>{% for d in files %}<option value="{{ d.id }}"{% if e.row and e.row.document_id == d.id %} selected{% endif %}>{{ d.title }}</option>{% endfor %}</select>
+            <p class="form-help"><a href="{{ url_for('student.documents', category=e.store_category) }}">Upload a file</a> to your private documents first.</p></div></div>
+        <div class="form-group"><label class="form-label" for="n-{{ e.key }}">Notes</label><textarea class="input" rows="2" maxlength="2000" id="n-{{ e.key }}" name="notes">{{ (e.row.notes or '') if e.row else '' }}</textarea></div>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save</button></div></form>
+      {% if not e.rule %}<form method="post" action="{{ url_for('student.visa_document_delete', case_id=case.id, key=e.key) }}" data-confirm="Remove '{{ e.title }}' from this checklist?" data-confirm-title="Remove document?" data-confirm-label="Remove"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">{{ icon('trash', 15) }} Remove from checklist</button></form>{% endif %}
+    </details></li>
+{% endmacro %}
+{% block content %}
+{{ v.subnav(tab, case) }}{{ v.case_switch(cases, case, 'visa_documents') }}
+{{ v.state_notice(guide) }}
+{% if progress.total %}<section class="dashboard-card" aria-labelledby="prep-title"><div class="card-head"><h2 id="prep-title" class="card-title">{{ progress.done }} of {{ progress.total }} prepared</h2><span class="text-muted text-sm">{{ progress.missing|length }} missing</span></div>{{ progress_bar(progress.percent, 'Documents prepared') }}
+  <p class="card-footnote">Conditional and optional documents are not counted. These are your own ticks, not a check by the authority.</p></section>{% endif %}
+{% if passport_note %}<div class="alert alert-warning">{{ icon('alert') }}<div><strong>Check your passport.</strong><p>{{ passport_note }}</p></div></div>{% endif %}
+{% set listed = entries|selectattr('rule')|list %}{% set personal = entries|selectattr('is_personal')|list %}{% set unlisted = entries|selectattr('unlisted')|list %}
+{% if listed %}<section class="dashboard-card" aria-labelledby="listed-title"><h2 id="listed-title" class="card-title">From the recorded requirements</h2><ul class="visa-docs">{% for e in listed %}{{ line(e) }}{% endfor %}</ul></section>{% endif %}
+<section class="dashboard-card" aria-labelledby="own-title"><h2 id="own-title" class="card-title">Your own list</h2>
+  {% if personal %}<ul class="visa-docs">{% for e in personal %}{{ line(e) }}{% endfor %}</ul>{% else %}<p class="card-text">Add anything else the authority asked you for.</p>{% endif %}
+  <form class="visa-add" method="post" action="{{ url_for('student.visa_document_add', case_id=case.id) }}">{{ form.hidden_tag() }}
+    <div class="visa-filter-grid">{{ render_field(form.title, placeholder="e.g. Translated birth certificate") }}{{ render_field(form.document_type) }}{{ render_field(form.expires_on, type="date") }}</div>
+    <div class="form-actions"><button class="btn btn-secondary btn-sm" type="submit">{{ icon('plus', 15) }} Add document</button></div></form>
+  <form class="visa-common" method="post" action="{{ url_for('student.visa_documents_common', case_id=case.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="text-sm">Not sure where to start? Add documents that many visa applications ask for. This is a general preparation list, not an official requirement.</p><button class="btn btn-ghost btn-sm" type="submit">Add common documents</button></form></section>
+{% if unlisted %}<section class="dashboard-card" aria-labelledby="old-title"><h2 id="old-title" class="card-title">Kept from earlier</h2><p class="card-text">You worked on these, but they are not part of the requirements recorded for your current details. They are not counted.</p><ul class="visa-docs">{% for e in unlisted %}{{ line(e) }}{% endfor %}</ul></section>{% endif %}
+<p class="visa-none">{{ icon('lock', 15) }} <span>Your checklist and notes are visible only to you. Files you upload stay in your private documents, where your assigned expert and administrators can review them.</span></p>
+{{ v.change_warning() }}
+{% endblock %}

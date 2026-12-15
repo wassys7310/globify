@@ -1,0 +1,45 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, progress_bar, badge %}
+{% from "macros/expert.html" import student_link with context %}
+{% block title %}My students{% endblock %}
+{% block page_title %}My students{% endblock %}
+{% block page_subtitle %}{{ total }} student{{ '' if total == 1 else 's' }} assigned to you.{% endblock %}
+{% block content %}
+<form class="toolbar" method="get" action="{{ url_for('expert.students') }}" role="search">
+  <nav class="segmented" aria-label="Filter">
+    {% for key, label in filters.items() %}
+      <a class="{% if key == show %}is-active{% endif %}" href="{{ url_for('expert.students', show=key, q=q or None) }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <input type="hidden" name="show" value="{{ show }}">
+  <label class="visually-hidden" for="stu-q">Search students</label>
+  <input class="input input-sm" id="stu-q" type="search" name="q" value="{{ q }}" placeholder="Name, email or country" maxlength="100">
+  <button class="btn btn-secondary btn-sm" type="submit">Search</button>
+</form>
+
+{% if rows %}
+<div class="student-grid">
+  {% for s in rows %}{% set p = s.student_profile %}{% set info = summary[s.id] %}
+    <article class="dashboard-card student-card">
+      <div class="student-card-head">
+        <span class="avatar avatar-lg" aria-hidden="true">{{ s.initials }}</span>
+        <div>
+          <h2 class="student-card-name"><a class="stretched" href="{{ url_for('expert.student_detail', student_id=s.id) }}">{{ s.full_name }}</a></h2>
+          <p class="list-meta">{{ p.field_of_study or 'Field not set' }}{% if p.country %} · {{ p.country }}{% endif %}</p>
+        </div>
+      </div>
+      <div class="student-card-progress">{{ progress_bar(p.completion_percentage(), 'Profile completion', 'sm') }}<span class="text-sm text-muted">Profile {{ p.completion_percentage() }}%</span></div>
+      <dl class="mini-stats">
+        <div><dt>Applications</dt><dd>{{ info.open_apps }}<span class="text-muted"> / {{ info.apps }}</span></dd></div>
+        <div><dt>To review</dt><dd class="{{ 'is-warn' if info.pending_docs else '' }}">{{ info.pending_docs }}</dd></div>
+        <div><dt>Open tasks</dt><dd>{{ info.open_tasks }}{% if info.overdue %} <span class="text-danger text-sm">({{ info.overdue }} overdue)</span>{% endif %}</dd></div>
+      </dl>
+      <p class="list-meta">{% if p.preferred_country_list %}{{ icon('globe', 13) }} {{ p.preferred_country_list|join(', ') }}{% else %}No preferred countries yet{% endif %}</p>
+      {% if info.latest %}<div class="badge-row">{{ badge(info.latest.program.name|truncate(34), 'neutral') }}{{ badge(info.latest.status_label, info.latest.status_tone) }}</div>{% endif %}
+    </article>
+  {% endfor %}
+</div>
+{% else %}
+  <div class="dashboard-card">{{ empty_state('No students match' if total else 'No students assigned yet', 'Try another filter.' if total else 'Students appear here once an administrator assigns them to you.', 'users') }}</div>
+{% endif %}
+{% endblock %}

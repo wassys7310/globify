@@ -1,0 +1,39 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb, badge %}
+{% from "macros/forms.html" import render_field, render_checkbox, render_password %}
+{% from "macros/admin.html" import history_table %}
+{% block title %}{{ user.full_name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Users', url_for('admin.users')), (user.full_name, None)]) }}{% endblock %}
+{% block page_title %}{{ user.full_name }}{% endblock %}
+{% block page_subtitle %}{{ user.role|capitalize }} · joined {{ user.created_at|date }} · last sign-in {{ user.last_login_at|time_ago if user.last_login_at else 'never' }}{% endblock %}
+{% block page_actions %}
+  {% if user.role == 'student' %}<a class="btn btn-secondary" href="{{ url_for('admin.student_detail', student_id=user.id) }}">Student record</a>
+  {% elif user.role == 'expert' %}<a class="btn btn-secondary" href="{{ url_for('admin.expert_edit', user_id=user.id) }}">Expert profile</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="admin-edit">
+  <div class="admin-main">
+    <section class="dashboard-card">
+      <h2 class="card-title">Account</h2>
+      <form class="form" method="post" novalidate data-validate>
+        {{ form.hidden_tag() }}
+        <div class="form-row">{{ render_field(form.full_name) }}{{ render_field(form.email) }}</div>
+        {{ render_checkbox(form.is_active_account) }}
+        <p class="form-help">Deactivated users can't sign in. Their records stay in place and can be reactivated at any time.</p>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save account</button></div>
+      </form>
+    </section>
+    <section class="dashboard-card">
+      <h2 class="card-title">Reset password</h2>
+      <form class="form" method="post" action="{{ url_for('admin.user_password', user_id=user.id) }}" novalidate data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ render_password(reset_form.password, autocomplete="new-password", help="The user is notified. Share the new password securely.") }}
+        <div class="form-actions"><button class="btn btn-secondary" type="submit">Set new password</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="admin-side">
+    <section class="dashboard-card"><h2 class="card-title">Activity</h2>{{ history_table(history) }}</section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}{{ 'Edit flight' if row else 'Add flight' }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('Flights and airport', url_for('student.arrival_travel', plan_id=plan.id)), ('Edit flight' if row else 'Add flight', None)]) }}{% endblock %}
+{% block page_title %}{{ 'Edit flight' if row else 'Add flight' }}{% endblock %}
+{% block page_subtitle %}Copy the details from your ticket or the airline's website.{% endblock %}
+{% block content %}
+<form class="dashboard-card form" method="post" novalidate>{{ form.hidden_tag() }}
+  <div class="visa-two">{{ render_field(form.from_airport) }}{{ render_field(form.to_airport) }}{{ render_field(form.departs_on, type='date') }}{{ render_field(form.departs_at, type='time', help='Local time at the departure airport.') }}{{ render_field(form.arrives_on, type='date') }}{{ render_field(form.arrives_at, type='time', help='Local time at the arrival airport.') }}
+    {{ render_field(form.airline) }}{{ render_field(form.flight_number, help='Not your booking code. With your name, that code opens your booking.') }}{{ render_field(form.baggage, placeholder='e.g. 1 x 23 kg, 1 hand luggage') }}{{ render_field(form.url, placeholder='https://') }}{{ render_field(form.status) }}</div>
+  {{ render_textarea(form.notes, none, 3) }}
+  <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('student.arrival_travel', plan_id=plan.id) }}">Cancel</a><button class="btn btn-primary" type="submit">Save flight</button></div></form>
+{% endblock %}

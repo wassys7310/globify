@@ -1,0 +1,47 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, breadcrumb %}
+{% block title %}Audit log{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('admin.dashboard')), ('Audit log', None)]) }}{% endblock %}
+{% block page_title %}Audit log{% endblock %}
+{% block page_subtitle %}Sign-ins, account events and every data change, with who made it and the previous and new values. Times are UTC.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('admin.audit_logs', format='csv', **request.args.to_dict()) }}">{{ icon('download', 16) }} Export CSV</a>{% endblock %}
+{% block content %}
+<form class="toolbar audit-filters" method="get" action="{{ url_for('admin.audit_logs') }}" role="search">
+  <div class="form-group"><label class="form-label" for="a-action">Action</label><input class="input input-sm" id="a-action" type="search" name="action" value="{{ action }}" placeholder="e.g. program.update"></div>
+  <div class="form-group"><label class="form-label" for="a-entity">Record type</label>
+    <select class="input select input-sm" id="a-entity" name="entity"><option value="">Any</option>{% for e in entities %}<option value="{{ e }}" {% if e == entity %}selected{% endif %}>{{ e|replace('_', ' ') }}</option>{% endfor %}</select></div>
+  <div class="form-group"><label class="form-label" for="a-user">Changed by</label><input class="input input-sm" id="a-user" type="search" name="user" value="{{ who }}" placeholder="Name or email"></div>
+  <div class="form-group"><label class="form-label" for="a-from">From</label><input class="input input-sm" id="a-from" type="date" name="from" value="{{ start }}"></div>
+  <div class="form-group"><label class="form-label" for="a-to">To</label><input class="input input-sm" id="a-to" type="date" name="to" value="{{ end }}"></div>
+  <div class="audit-buttons"><button class="btn btn-secondary btn-sm" type="submit">Filter</button>{% if request.args %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.audit_logs') }}">Clear</a>{% endif %}</div>
+</form>
+<section class="dashboard-card">
+  {% if logs.items %}
+  <div class="table-wrap">
+    <table class="table audit-table">
+      <thead><tr><th scope="col">When (UTC)</th><th scope="col">Action</th><th scope="col">Changed by</th><th scope="col">Record</th><th scope="col">Previous value</th><th scope="col">New value</th><th scope="col">IP</th></tr></thead>
+      <tbody>
+        {% for log in logs.items %}
+        <tr>
+          <td class="nowrap">{{ log.created_at|datetime }}</td>
+          <td><code class="code-inline">{{ log.action }}</code></td>
+          <td>{{ log.user.full_name if log.user else '—' }}</td>
+          <td>{% if log.entity_type %}{{ log.entity_type|replace('_', ' ') }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}{% else %}—{% endif %}{% if log.field_name %}<span class="cell-sub">{{ log.field_name }}</span>{% endif %}</td>
+          {% if log.field_name %}
+            <td class="audit-value"><del>{{ log.old_value if log.old_value is not none else '∅' }}</del></td>
+            <td class="audit-value"><ins>{{ log.new_value if log.new_value is not none else '∅' }}</ins></td>
+          {% else %}
+            <td colspan="2" class="audit-value">{{ log.note or '—' }}</td>
+          {% endif %}
+          <td class="nowrap">{{ log.ip_address or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(logs, 'admin.audit_logs') }}
+  {% else %}
+    {{ empty_state('No matching entries.', 'Try a different filter.', 'activity') }}
+  {% endif %}
+</section>
+{% endblock %}

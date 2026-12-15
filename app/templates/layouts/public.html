@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block body_class %}public{% endblock %}
+{% block layout %}
+  {% include "partials/_navbar.html" %}
+  <main id="main" tabindex="-1">{% block content %}{% endblock %}</main>
+  {% include "partials/_footer.html" %}
+{% endblock %}

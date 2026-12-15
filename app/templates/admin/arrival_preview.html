@@ -1,0 +1,20 @@
+{% extends "layouts/dashboard.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import breadcrumb, empty_state %}
+{% block title %}Student preview{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deadlines.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/visa.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/arrival.css') }}">{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('admin.arrival_center')), ('Student preview', None)]) }}{% endblock %}
+{% block page_title %}Student preview{% endblock %}
+{% block page_subtitle %}What a student with this selection sees. No student data is used.{% endblock %}
+{% macro pick(name, label, rows, current, empty) %}<div class="form-group"><label class="form-label" for="p-{{ name }}">{{ label }}</label><select class="input select" id="p-{{ name }}" name="{{ name }}"><option value="">{{ empty }}</option>{% for value, text in rows %}<option value="{{ value }}"{% if value == current %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>{% endmacro %}
+{% block content %}
+<form class="dashboard-card" method="get"><div class="visa-filter-grid">
+  {% set ns = namespace(c=[], u=[], p=[], k=[], n=[], t=[]) %}
+  {% for x in countries %}{% set _ = ns.c.append((x.id, x.name)) %}{% endfor %}{% for x in universities %}{% set _ = ns.u.append((x.id, x.name)) %}{% endfor %}{% for x in airports %}{% set _ = ns.p.append((x.id, x.label)) %}{% endfor %}{% for x in categories %}{% set _ = ns.k.append((x.id, x.name)) %}{% endfor %}{% for x in nationalities %}{% set _ = ns.n.append((x.id, x.name)) %}{% endfor %}{% for k, t in topics.items() %}{% set _ = ns.t.append((k, t[0])) %}{% endfor %}
+  {{ pick('country', 'Destination', ns.c, country.id if country else none, 'Choose a destination') }}{{ pick('topic', 'Topic', ns.t, key, 'Emergency') }}
+  {% if country %}{{ pick('university', 'University', ns.u, university.id if university else none, 'None') }}<div class="form-group"><label class="form-label" for="p-city">City</label><input class="input" id="p-city" name="city" maxlength="80" value="{{ city or '' }}"></div>{{ pick('airport', 'Airport', ns.p, airport.id if airport else none, 'None') }}{{ pick('nationality', 'Nationality', ns.n, nationality.id if nationality else none, 'Not known') }}{{ pick('category', 'Visa category', ns.k, category.id if category else none, 'Not known') }}{% endif %}</div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Show</button></div></form>
+{% if topic %}{% if key == 'emergency' %}{{ a.not_a_service() }}{% include "student/arrival/_emergency.html" %}{% else %}{% if airport and key == 'airport' %}<section class="dashboard-card"><h2 class="card-title">{{ airport.name }}</h2><p class="card-text">{{ airport.iata_code }} · {{ airport.city }}</p>{{ v.source(airport) }}</section>{% endif %}{% include "student/arrival/_topic.html" %}{% endif %}
+{% else %}<section class="dashboard-card">{{ empty_state('Choose a destination', None, 'eye') }}</section>{% endif %}
+{% endblock %}

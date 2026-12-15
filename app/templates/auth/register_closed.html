@@ -1,0 +1,10 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Registration paused{% endblock %}
+{% block content %}
+<h1 class="auth-title">Registration is paused</h1>
+<p class="auth-subtitle">We're not accepting new student accounts at the moment. You can still browse destinations, programs and scholarships, and existing students can sign in as usual.</p>
+<div class="stack-actions">
+  <a class="btn btn-primary btn-block" href="{{ url_for('auth.login') }}">Log in</a>
+  <a class="btn btn-secondary btn-block" href="{{ url_for('main.contact') }}">Contact us</a>
+</div>
+{% endblock %}

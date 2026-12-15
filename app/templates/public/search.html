@@ -1,0 +1,216 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import program_card, university_card, scholarship_card, country_card with context %}
+{% from "macros/ui.html" import pagination, empty_state %}
+{% block title %}{% if q %}Search: {{ q }}{% else %}Search{% endif %}{% endblock %}
+{% block meta_description %}Search programs, universities, scholarships, destinations, guides and FAQs in one place.{% endblock %}
+
+{% macro guide_card(hit) %}{% set a = hit.record %}
+  <article class="entity-card article-card">
+    <span class="entity-kicker">{{ a.category }}</span>
+    <h3 class="entity-title"><a class="stretched" href="{{ url_for_hit(hit) }}">{{ a.title|highlight(words) }}</a></h3>
+    {% if a.summary %}<p class="entity-text clamp-3">{{ a.summary|highlight(words) }}</p>{% endif %}
+    <span class="entity-meta">
+      {% if a.reading_minutes %}<span>{{ icon('clock', 15) }} {{ a.reading_minutes }} min read</span>{% endif %}
+      {% if a.published_at %}<span>{{ a.published_at|date }}</span>{% endif %}
+    </span>
+  </article>
+{% endmacro %}
+
+{% macro faq_card(hit) %}{% set f = hit.record %}
+  <article class="entity-card faq-result">
+    <span class="entity-kicker">{{ f.category or 'FAQ' }}</span>
+    <h3 class="entity-title"><a class="stretched" href="{{ url_for_hit(hit) }}">{{ f.question|highlight(words) }}</a></h3>
+    <p class="entity-text clamp-3">{{ f.answer|truncate(220)|highlight(words) }}</p>
+    <span class="card-cta" aria-hidden="true">Read the answer {{ icon('arrow-right', 14) }}</span>
+  </article>
+{% endmacro %}
+
+{% macro result_card(hit) %}
+  {% if hit.kind == 'program' %}{{ program_card(hit.record) }}
+  {% elif hit.kind == 'university' %}{{ university_card(hit.record) }}
+  {% elif hit.kind == 'scholarship' %}{{ scholarship_card(hit.record) }}
+  {% elif hit.kind == 'country' %}{{ country_card(hit.record, program_counts.get(hit.record.id, 0)) }}
+  {% elif hit.kind == 'guide' %}{{ guide_card(hit) }}
+  {% else %}{{ faq_card(hit) }}{% endif %}
+{% endmacro %}
+
+{% block content %}
+<section class="search-header">
+  <div class="container">
+    <h1 class="search-title">{% if has_query %}Results for “{{ q }}”{% else %}Search {{ app_name }}{% endif %}</h1>
+    <form class="search-bar" method="get" action="{{ url_for('main.search') }}" role="search" data-search-box>
+      {% if kind != 'all' %}<input type="hidden" name="type" value="{{ kind }}">{% endif %}
+      {% for name, value in filters.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <label class="visually-hidden" for="page-search">Search programs, universities, scholarships, destinations, guides and FAQs</label>
+      <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 20) }}</span>
+      <input class="input" type="search" id="page-search" name="q" value="{{ q }}" maxlength="100" autocomplete="off"
+             placeholder="Search programs, universities, countries, scholarships…" data-search-input data-clearable>
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+    {% if hint and has_query %}<p class="search-hint">{{ icon('info', 14) }} Showing {{ hint }} first.</p>{% endif %}
+
+    {% if not discovery %}
+    <nav class="search-tabs" aria-label="Result types">
+      <a class="search-tab{% if kind == 'all' %} is-active{% endif %}" href="{{ tab_urls['all'] }}" {% if kind == 'all' %}aria-current="page"{% endif %}>
+        All <span class="tab-count">{{ total }}</span></a>
+      {% for t in types %}
+        <a class="search-tab{% if kind == t %} is-active{% endif %}" href="{{ tab_urls[t] }}" {% if kind == t %}aria-current="page"{% endif %}>
+          {{ plurals[t] }} <span class="tab-count">{{ tab_counts.get(t, 0) }}</span></a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </div>
+</section>
+
+{% if discovery %}
+{# ============================== Discovery (no query) ============================== #}
+<section class="section-tight">
+  <div class="container">
+    {% if too_short %}<p class="search-notice" role="status">{{ icon('info', 16) }} Enter at least two characters to search.</p>{% endif %}
+    <h2 class="block-title">Try a search</h2>
+    <ul class="chip-row suggest-chips">
+      {% for term in suggested %}<li><a class="chip" href="{{ url_for('main.search', q=term) }}">{{ term }}</a></li>{% endfor %}
+    </ul>
+
+    <h2 class="block-title discovery-heading">Browse the catalogue</h2>
+    <ul class="browse-grid">
+      {% set browse = [('program', url_for('programs.index')), ('university', url_for('universities.index')),
+                       ('scholarship', url_for('scholarships.index')), ('country', url_for('main.destinations')),
+                       ('guide', url_for('main.guides'))] %}
+      {% for t, href in browse %}
+        <li><a class="tool-card" href="{{ href }}">
+          <span class="tool-icon" aria-hidden="true">{{ icon(icons[t], 20) }}</span>
+          <span class="tool-text"><span class="tool-title">{{ plurals[t] }}</span><span class="tool-desc">{{ counts[t] }} listed</span></span>
+          <span class="tool-arrow" aria-hidden="true">{{ icon('arrow-right', 16) }}</span></a></li>
+      {% endfor %}
+    </ul>
+
+    {% if countries %}
+      <h2 class="block-title discovery-heading">Destinations</h2>
+      <div class="results-grid cols-4">{% for c in countries %}{{ country_card(c, program_counts.get(c.id, 0)) }}{% endfor %}</div>
+    {% endif %}
+  </div>
+</section>
+
+{% else %}
+{# ============================== Results ============================== #}
+<section class="section-tight">
+  <div class="container catalog-layout search-layout">
+    {% set nothing = (total == 0 and not related) if kind == 'all' else (not page.total) %}
+    {% if filter_options and not (nothing and not filters) %}
+    <aside class="filters" aria-label="Filters">
+      <button class="btn btn-secondary btn-block filters-toggle" type="button" data-filters-toggle aria-expanded="false" aria-controls="search-filters">
+        {{ icon('filter', 16) }} Filters{% if filters %} ({{ filters|length }}){% endif %}
+      </button>
+      <form id="search-filters" class="filters-form" method="get" action="{{ url_for('main.search') }}" data-autosubmit-form data-drop-empty>
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if kind != 'all' %}<input type="hidden" name="type" value="{{ kind }}">{% endif %}
+        {% if sort != 'relevance' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        {% if kind == 'all' %}<p class="filters-note">{{ icon('info', 14) }} <span>Country and degree apply to programs, universities, scholarships and destinations. Guides and FAQs are hidden while one is set.</span></p>{% endif %}
+        {% for spec, choices in filter_options %}
+          <div class="form-group">
+            <label class="form-label" for="sf-{{ spec.name }}">{{ spec.label }}</label>
+            <select class="input select input-sm" id="sf-{{ spec.name }}" name="{{ spec.name }}">
+              <option value="">Any</option>
+              {% for value, label in choices %}<option value="{{ value }}" {% if filters.get(spec.name) == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+        {% endfor %}
+        <div class="filters-actions">
+          <button class="btn btn-primary btn-sm" type="submit">Apply filters</button>
+          {% if filters %}<a class="btn btn-ghost btn-sm" href="{{ clear_filters_url }}">Clear filters</a>{% endif %}
+        </div>
+      </form>
+    </aside>
+    {% endif %}
+
+    <div class="results">
+      <div class="results-toolbar">
+        <p class="results-count" role="status">
+          {% if kind == 'all' %}{{ total }} result{{ '' if total == 1 else 's' }}{% if has_query %} for “{{ q }}”{% endif %}
+          {% elif page.total %}Showing {{ page.first }}–{{ page.last }} of {{ page.total }} {{ plurals[kind]|lower }}{% if has_query %} for “{{ q }}”{% endif %}
+          {% else %}No {{ plurals[kind]|lower }} found{% endif %}
+        </p>
+        {% if has_query and not (kind in ('guide', 'faq')) and not nothing %}
+        <div class="results-controls">
+          <label class="visually-hidden" for="search-sort">Sort by</label>
+          <select class="input select input-sm" id="search-sort" name="sort" form="search-sort-form" data-autosubmit>
+            {% for value, label in sorts.items() %}<option value="{{ value }}" {% if value == sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <form id="search-sort-form" method="get" action="{{ url_for('main.search') }}" hidden>
+            {% for key, value in request.args.items() if key not in ('sort', 'page') %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+          </form>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if chips %}
+      <ul class="active-filters" aria-label="Active filters">
+        {% for label, value, remove_url in chips %}
+          <li><a class="chip is-active" href="{{ remove_url }}">{{ label }}: {{ value }} {{ icon('x', 13) }}<span class="visually-hidden"> (remove filter)</span></a></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+
+      {% if related %}
+        {# Nothing matched every word: show clearly labelled partial matches, never padding. #}
+        <div class="search-empty">
+          <h2 class="search-empty-title">No exact matches for “{{ q }}”</h2>
+          <p>No result contains all of your words. These contain some of them:</p>
+        </div>
+        {% for t, result in results.items() if result.related %}
+          <section class="search-group" aria-labelledby="rel-{{ t }}">
+            <h2 class="search-group-title" id="rel-{{ t }}">{{ icon(icons[t], 18) }} Related {{ plurals[t]|lower }}</h2>
+            <ul class="related-list">
+              {% for hit in result.related %}
+                <li><a href="{{ url_for_hit(hit) }}">{{ hit.name }}</a> <span class="list-meta">{{ detail_for_hit(hit) }} · matches “{{ hit.matched|join('”, “') }}”</span></li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endfor %}
+      {% elif kind == 'all' and total %}
+        {% for t, result in results.items() if result.hits %}
+          <section class="search-group" aria-labelledby="grp-{{ t }}">
+            <div class="search-group-head">
+              <h2 class="search-group-title" id="grp-{{ t }}">{{ icon(icons[t], 18) }} {{ plurals[t] }} <span class="tab-count">{{ result.count }}</span></h2>
+              {% if result.count > preview[t] %}<a class="btn btn-ghost btn-sm" href="{{ see_all[t] }}">See all {{ result.count }} {{ plurals[t]|lower }} {{ icon('arrow-right', 14) }}</a>{% endif %}
+            </div>
+            <div class="results-grid {{ 'cols-3' if t in ('program', 'university', 'country') else 'cols-2' }}">
+              {% for hit in result.hits[:preview[t]] %}{{ result_card(hit) }}{% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      {% elif kind != 'all' and page.total %}
+        <h2 class="visually-hidden">{{ plurals[kind] }}</h2>
+        <div class="results-grid {{ 'cols-2' if kind in ('scholarship', 'guide', 'faq') else 'cols-3' }}">
+          {% for hit in page.items %}{{ result_card(hit) }}{% endfor %}
+        </div>
+        {{ pagination(page, 'main.search') }}
+      {% else %}
+        <div class="search-empty">
+          <h2 class="search-empty-title">{% if has_query %}No matches for “{{ q }}”{% else %}No results{% endif %}{% if filters %} with these filters{% endif %}</h2>
+          <p>Check the spelling, use fewer or more general words{% if filters %}, or remove a filter{% endif %}.</p>
+          <div class="search-empty-actions">
+            {% if filters %}<a class="btn btn-secondary" href="{{ clear_filters_url }}">Clear filters</a>{% endif %}
+            {% if kind != 'all' %}<a class="btn btn-secondary" href="{{ all_types_url }}">Search all types</a>{% endif %}
+            <a class="btn btn-ghost" href="{{ url_for('main.search') }}">Clear search</a>
+          </div>
+          <h3 class="search-empty-sub">Try</h3>
+          <ul class="chip-row suggest-chips">{% for term in suggested %}<li><a class="chip" href="{{ url_for('main.search', q=term) }}">{{ term }}</a></li>{% endfor %}</ul>
+          <h3 class="search-empty-sub">Or browse</h3>
+          <ul class="chip-row">
+            <li><a class="chip" href="{{ url_for('main.destinations') }}">Destinations</a></li>
+            <li><a class="chip" href="{{ url_for('universities.index') }}">Universities</a></li>
+            <li><a class="chip" href="{{ url_for('programs.index') }}">Programs</a></li>
+            <li><a class="chip" href="{{ url_for('scholarships.index') }}">Scholarships</a></li>
+            <li><a class="chip" href="{{ url_for('main.guides') }}">Guides</a></li>
+          </ul>
+        </div>
+      {% endif %}
+      <p class="catalog-disclaimer">{{ icon('info', 16) }} Records marked "Demo data" are examples. Confirm details on the official source.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

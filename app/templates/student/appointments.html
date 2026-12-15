@@ -1,0 +1,134 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state, local_time %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}Appointments{% endblock %}
+{% block page_title %}Appointments{% endblock %}
+{% block page_subtitle %}Book a session with an expert. Times are shown in your local time zone.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="#book">{{ icon('calendar', 16) }} Request appointment</a>{% endblock %}
+
+{% macro when_fields(f, prefix) %}
+  <div class="form-row form-row-3">
+    <div class="form-group{% if f.day.errors %} has-error{% endif %}">
+      <label class="form-label" for="{{ prefix }}day">Date<span class="required" aria-hidden="true"> *</span></label>
+      <input class="input" type="date" id="{{ prefix }}day" name="day" required min="{{ min_day.isoformat() }}" max="{{ max_day.isoformat() }}"
+             value="{{ f.day.data.isoformat() if f.day.data else '' }}" aria-describedby="{{ prefix }}day-error">
+      <p class="form-error" id="{{ prefix }}day-error" {% if not f.day.errors %}hidden{% endif %}>{{ f.day.errors|join(' ') }}</p>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ prefix }}time">Start time<span class="required" aria-hidden="true"> *</span></label>
+      <select class="input select" id="{{ prefix }}time" name="time" required>
+        {% for value, label in f.time.choices %}<option value="{{ value }}" {% if value == f.time.data %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="{{ prefix }}duration">Length</label>
+      <select class="input select" id="{{ prefix }}duration" name="duration">
+        {% for value, label in f.duration.choices %}<option value="{{ value }}" {% if value == (f.duration.data or '30') %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
+  <input type="hidden" name="timezone" value="{{ f.timezone.data or 'UTC' }}" data-timezone>
+  <p class="form-help tz-note">{{ icon('globe', 13) }} Times are in <strong data-timezone-label>{{ f.timezone.data or 'UTC' }}</strong>.</p>
+{% endmacro %}
+
+{% block content %}
+<div class="appt-layout">
+  <div class="appt-main">
+    <section aria-labelledby="up-title">
+      <h2 class="block-title" id="up-title">Upcoming</h2>
+      {% if upcoming %}
+        <ul class="appt-list">
+          {% for a in upcoming %}
+            <li class="dashboard-card appt-card" id="appt-{{ a.id }}">
+              <div class="appt-date" aria-hidden="true" data-local-date="{{ a.scheduled_at|iso_utc }}">
+                <span class="appt-month" data-part="month">{{ a.scheduled_at|datetime('%b') }}</span><span class="appt-day" data-part="day">{{ a.scheduled_at|datetime('%d') }}</span>
+              </div>
+              <div class="appt-body">
+                <div class="appt-head">
+                  <h3 class="appt-title">{{ a.consultation_type }}</h3>
+                  {{ badge(a.status_label if a.status != 'requested' else 'Awaiting confirmation', a.status_tone) }}
+                </div>
+                <p class="appt-meta">{{ icon('clock', 14) }} {{ local_time(a.scheduled_at) }} · {{ a.duration_minutes }} min</p>
+                <p class="appt-meta">{{ icon('user', 14) }} {{ a.expert.full_name }}{% if a.expert.expert_profile %} · {{ a.expert.expert_profile.title }}{% endif %}</p>
+                {% if a.student_notes %}<p class="appt-notes"><strong>Your note:</strong> {{ a.student_notes }}</p>{% endif %}
+                {% if a.expert_notes %}<p class="appt-notes"><strong>From {{ a.expert.first_name }}:</strong> {{ a.expert_notes }}</p>{% endif %}
+                {% if can_modify(a) %}
+                  <div class="appt-actions">
+                    <details class="appt-more">
+                      <summary class="btn btn-secondary btn-sm">Ask for another time</summary>
+                      <form class="form appt-inline" method="post" action="{{ url_for('student.appointment_move', appointment_id=a.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {{ when_fields(move_form, 'move-' ~ a.id ~ '-') }}
+                        <p class="form-help">Your expert will need to confirm the new time.</p>
+                        <button class="btn btn-primary btn-sm" type="submit">Request new time</button>
+                      </form>
+                    </details>
+                    <form method="post" action="{{ url_for('student.appointment_cancel', appointment_id=a.id) }}"
+                          data-confirm="Cancel your {{ a.consultation_type }} appointment? Your expert will be notified." data-confirm-title="Cancel appointment?" data-confirm-label="Cancel appointment">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button class="btn btn-ghost btn-sm text-danger" type="submit">Cancel</button>
+                    </form>
+                  </div>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="dashboard-card">{{ empty_state('No upcoming appointments', 'Request a session with an expert when you need guidance.', 'calendar') }}</div>
+      {% endif %}
+    </section>
+
+    {% if past %}
+    <section aria-labelledby="past-title">
+      <h2 class="block-title" id="past-title">Past and closed</h2>
+      <div class="dashboard-card">
+        <ul class="list">
+          {% for a in past %}
+            <li class="list-row">
+              <span class="list-icon">{{ icon('calendar', 16) }}</span>
+              <span class="list-body">
+                <span class="list-title">{{ a.consultation_type }} with {{ a.expert.full_name }}</span>
+                <span class="list-meta">{{ local_time(a.scheduled_at) }}</span>
+                {% if a.expert_notes and a.status in ('completed', 'rejected') %}<span class="list-meta appt-notes">{{ a.expert_notes }}</span>{% endif %}
+              </span>
+              {{ badge(a.status_label if not (a.status in ('requested', 'accepted', 'rescheduled')) else 'Time passed', a.status_tone if not (a.status in ('requested', 'accepted', 'rescheduled')) else 'neutral') }}
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="appt-aside">
+    <section class="dashboard-card" id="book" aria-labelledby="book-title">
+      <h2 class="card-title" id="book-title">Request an appointment</h2>
+      {% if experts %}
+        <form class="form" method="post" action="{{ url_for('student.appointments') }}" data-validate novalidate>
+          {{ form.hidden_tag() }}
+          <div class="form-group{% if form.expert_id.errors %} has-error{% endif %}">
+            <label class="form-label" for="expert_id">Expert<span class="required" aria-hidden="true"> *</span></label>
+            <select class="input select" id="expert_id" name="expert_id" required>
+              <option value="">Choose an expert</option>
+              {% for e in experts %}
+                <option value="{{ e.id }}" {% if e.id == form.expert_id.data %}selected{% endif %}>{{ e.full_name }}{% if e.id == profile.assigned_expert_id %} (your expert){% endif %}</option>
+              {% endfor %}
+            </select>
+            <p class="form-error" {% if not form.expert_id.errors %}hidden{% endif %}>{{ form.expert_id.errors[0] if form.expert_id.errors else '' }}</p>
+          </div>
+          {{ render_field(form.consultation_type) }}
+          {{ when_fields(form, '') }}
+          {{ render_textarea(form.notes, "Share context so the session is useful: programs, questions, documents to review.", 3) }}
+          <button class="btn btn-primary btn-block" type="submit">Send request</button>
+          <p class="form-help">Book at least 12 hours ahead. The expert confirms or suggests another time.</p>
+        </form>
+      {% else %}
+        <p class="card-text">No experts are taking appointments right now. Please check back soon.</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student.js') }}" defer></script>{% endblock %}

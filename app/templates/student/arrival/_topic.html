@@ -1,0 +1,7 @@
+{# One topic of the living guide. Used by the student pages and by the administrators' preview. #}
+{% if topic.key == 'work' %}<div class="alert alert-warning" role="note">{{ icon('alert') }}<div><strong>Your own visa or permit decides whether and how much you may work.</strong><p>Rules differ by nationality, visa type and destination. {% if context.nationality %}Shown for {{ context.nationality.demonym }} nationals{% if context.visa_category %} with: {{ context.visa_category.name }}{% endif %}.{% else %}Your nationality is not known here, so only general records are shown.{% endif %} Check the official page before you start any job.</p></div></div>{% endif %}
+{% if topic.key == 'banking' %}<p class="visa-none">{{ icon('info', 15) }} <span>Every bank sets its own requirements and decides itself. Nothing here promises that an account will be opened. Records that apply to one bank only name that bank.</span></p>{% endif %}
+{% if topic.key == 'health' %}<p class="visa-none">{{ icon('alert', 15) }} <span>This is not medical advice. In an emergency use the <a href="{{ url_for('student.arrival_emergency', country=context.country.id) if current_user.is_student else url_for('admin.arrival_preview', country=context.country.id, topic='emergency') }}">emergency center</a>.</span></p>{% endif %}
+{{ a.sections(topic) }}{{ a.related(topic) }}{{ a.notes(topic, context.place) }}
+{% if money and plan %}{{ a.budget(money, plan) }}{% endif %}
+{{ a.official_links(topic) }}{{ a.advice(topic) }}

@@ -1,0 +1,72 @@
+{% extends "student/deadlines/_base.html" %}
+{% import "macros/deadlines.html" as dl with context %}
+{% from "macros/ui.html" import breadcrumb, badge, local_time %}
+{% from "macros/catalog.html" import external_link %}
+{% set r = item.record %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Deadline Center', url_for('student.deadlines')), (item.title, None)]) }}{% endblock %}
+{% block page_title %}{{ item.title }}{% endblock %}
+{% block page_subtitle %}{{ item.context }}{% endblock %}
+{% block content %}
+{% if item.is_official and not r.is_published %}
+  <div class="alert alert-warning" role="status">{{ icon('alert') }}<div><strong>This record is marked as {{ r.status_label|lower }}.</strong><p>Do not rely on this date. Check the official page for the current one.</p></div></div>
+{% endif %}
+<div class="dl-layout">
+  <div class="dl-col"><section class="dashboard-card" aria-labelledby="facts-title">
+    <div class="dl-hero">
+      {{ dl.date_tile(item) }}
+      <div><h2 class="card-title" id="facts-title">{{ item.date|date('%A, %d %B %Y') }}</h2>
+        <p class="dl-meta">{{ badge(item.status_label, item.tone) }}<span>{{ item.when }}</span>{{ dl.category(item) }}</p></div>
+    </div>
+    {% if item.nature == 'recommended' %}
+      <p class="dl-note">{{ icon('sparkle', 16) }} <span><strong>Recommended date, not an official one.</strong> It was calculated from the official deadline {{ r.anchor_date|date }}.</span></p>
+    {% elif item.nature == 'personal' %}
+      <p class="dl-note">{{ icon('user', 16) }} <span><strong>Your own date.</strong> It is not an official deadline.</span></p>
+    {% endif %}
+    <dl class="dl-facts">
+      <div><dt>Type</dt><dd>{{ r.kind_label if item.is_official else item.category_label }}</dd></div>
+      {% if item.program %}<div><dt>Program</dt><dd><a href="{{ url_for('programs.detail', program_id=item.program.id) }}">{{ item.program.name }}</a></dd></div>{% endif %}
+      {% if item.scholarship %}<div><dt>Scholarship</dt><dd><a href="{{ url_for('scholarships.detail', scholarship_id=item.scholarship.id) }}">{{ item.scholarship.name }}</a></dd></div>{% endif %}
+      {% if item.university %}<div><dt>University</dt><dd><a href="{{ url_for('universities.detail', university_id=item.university.id) }}">{{ item.university.name }}</a></dd></div>{% endif %}
+      {% if item.country %}<div><dt>Country</dt><dd>{{ item.country.name }}</dd></div>{% endif %}
+      {% if item.is_official %}
+        {% if item.source == 'scholarship' %}<div><dt>Round</dt><dd>{{ r.round_label }}</dd></div>{% endif %}
+        <div><dt>Intake</dt><dd>{{ item.intake or 'Not specified' }}</dd></div>
+        <div><dt>Applicants</dt><dd>{{ r.applicant_group or 'All applicants' }}</dd></div>
+        <div><dt>Time zone</dt><dd>{{ item.timezone or 'Not stated by the source' }}</dd></div>
+        <div><dt>Verification</dt><dd>Verified against the official source, last on {{ r.last_verified|date }}.{% if r.is_stale %} This check is more than six months old.{% endif %}</dd></div>
+        <div><dt>Record status</dt><dd>{{ r.status_label }}</dd></div>
+        <div><dt>Source</dt><dd>{% if r.official_url|safe_url %}{{ external_link(r.official_url) }}{% else %}Not available{% endif %}</dd></div>
+      {% endif %}
+      {% if item.source == 'task' and r.created_by_id and r.created_by_id != current_user.id %}<div><dt>Set by</dt><dd>{{ r.created_by.full_name }}</dd></div>{% endif %}
+    </dl>
+    {% set text = r.note if item.is_official else (r.description if item.source == 'task' else r.notes) %}
+    {% if text %}<h3 class="card-subtitle">{{ 'Description' if item.is_official else 'Notes' }}</h3><p class="dl-text">{{ text }}</p>{% endif %}
+    {% if item.is_official %}<p class="card-footnote">Deadlines can change. Confirm this date on the official page before you rely on it.</p>{% endif %}
+    <div class="dl-buttons">
+      {% if plannable %}<a class="btn btn-primary" href="{{ url_for('student.deadline_timeline', source=item.source, item_id=item.id) }}">{{ icon('map', 16) }} Preparation timeline</a>{% endif %}
+      {% if related %}<a class="btn btn-secondary" href="{{ url_for('student.deadline_reminder_new', related=related) }}">{{ icon('plus', 16) }} Add my own reminder</a>{% endif %}
+      {% if item.source == 'target' %}<a class="btn btn-primary" href="{{ url_for('student.application_detail', application_id=item.id) }}">{{ icon('clipboard', 16) }} Open application</a>{% endif %}
+      {% if item.is_visa %}<a class="btn btn-primary" href="{{ url_for('student.visa_case', case_id=item.visa_case.id) }}">{{ icon('shield', 16) }} Open visa application</a>{% endif %}
+      {% if item.is_arrival %}<a class="btn btn-primary" href="{{ url_for('student.arrival_checklist', plan_id=item.arrival_plan.id, show=item.record.checklist) if item.source == 'arrival_task' else url_for('student.arrival', plan=item.arrival_plan.id) }}">{{ icon('compass', 16) }} Open arrival plan</a>{% endif %}
+      {% if item.source == 'task' %}
+        <form method="post" action="{{ url_for('student.task_status', task_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="status" value="{{ 'todo' if r.is_done else 'done' }}"><input type="hidden" name="next" value="{{ item.url }}">
+          <button class="btn btn-primary" type="submit">{{ icon('check', 16) }} {{ 'Mark as not done' if r.is_done else 'Mark as done' }}</button></form>
+        {% if can_edit %}<a class="btn btn-secondary" href="{{ url_for('student.deadline_reminder_edit', task_id=item.id) }}">{{ icon('edit', 16) }} Edit</a>
+          {% call dl.delete_form(item, url_for('student.deadline_reminders')) %}<button class="btn btn-ghost" type="submit">{{ icon('trash', 16) }} Delete</button>{% endcall %}{% endif %}
+      {% endif %}
+    </div>
+  </section></div>
+  <aside class="dl-aside" aria-label="Reminders">
+    <section class="dashboard-card">
+      <h2 class="card-title">Reminders for this date</h2>
+      {% if sent %}<h3 class="card-subtitle">Sent</h3><ul class="plain-list">{% for s in sent %}<li>{{ s.title }} <span class="text-muted text-sm">{{ local_time(s.sent_at, '%d %b %Y, %H:%M') }}</span></li>{% endfor %}</ul>{% endif %}
+      {% if schedule %}<h3 class="card-subtitle">Planned</h3><ul class="plain-list">{% for day, n in schedule %}<li>{{ day|date }} <span class="text-muted text-sm">{{ 'on the day' if n == 0 else (n ~ ' day' ~ ('' if n == 1 else 's') ~ ' before') }}</span></li>{% endfor %}</ul>
+      {% elif not followed %}<p class="card-text">You are not following this one. Save the {{ item.source }} to get reminders.</p>
+      {% elif not sent %}<p class="card-text">No reminder is planned.</p>{% endif %}
+      <p class="card-footnote">Shown in your Globify notifications only. <a href="{{ url_for('student.deadline_reminders', _anchor='reminder-times') }}">Change reminder times</a></p>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,149 @@
+{# Arrival & Student Life components. Import with context (they use url_for, icon, csrf_token and the page's plan). #}
+{% import "macros/visa.html" as v with context %}
+{% from "macros/ui.html" import badge, progress_bar %}
+{% from "macros/catalog.html" import external_link %}
+{% from "macros/forms.html" import render_field %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro subnav(current, plan=None) %}
+  {% set links = ([('arrival', 'Overview', url_for('student.arrival', plan=plan.id)), ('arrival_planner', 'First 30 days', url_for('student.arrival_planner', plan_id=plan.id)),
+      ('arrival_checklist', 'Checklists', url_for('student.arrival_checklist', plan_id=plan.id)), ('arrival_travel', 'Flights and airport', url_for('student.arrival_travel', plan_id=plan.id)),
+      ('arrival_accommodation', 'Accommodation', url_for('student.arrival_accommodation', plan_id=plan.id)), ('arrival_guide', 'Living guide', url_for('student.arrival_guide', plan_id=plan.id, key='official')),
+      ('arrival_emergency', 'Emergency', url_for('student.arrival_emergency', plan=plan.id))] if plan else [('arrival', 'Overview', url_for('student.arrival')), ('arrival_emergency', 'Emergency', url_for('student.arrival_emergency'))]) %}
+  <nav class="tabs" aria-label="Arrival and student life">
+    {% for key, label, href in links %}<a class="tab{% if key == current %} is-active{% endif %}" href="{{ href }}" {% if key == current %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+{% endmacro %}
+
+{% macro plan_switch(plans, plan) %}
+  {% if plans|length > 1 %}<nav class="visa-cases" aria-label="Your arrival plans">
+    {% for p in plans %}<a class="visa-case-link{% if plan and p.id == plan.id %} is-active{% endif %}" {% if plan and p.id == plan.id %}aria-current="true"{% endif %} href="{{ url_for('student.arrival', plan=p.id) }}">{{ p.place }} <span>{{ p.expected_on|date if p.expected_on else 'No date yet' }}</span></a>{% endfor %}</nav>{% endif %}
+{% endmacro %}
+
+{# One recorded statement. The text of an outdated record is not shown, and a number only while it is verified. #}
+{% macro record(r) %}
+  <li class="visa-rule">
+    <h4>{{ r.title }}</h4>
+    {% if r.is_outdated %}<p>This information is marked as outdated and is being checked again. Use the official page.</p>
+    {% elif r.detail and (r.is_verified or not r.phone) %}<p class="visa-text">{{ r.detail }}</p>{% endif %}
+    {% if r.phone and not r.is_outdated %}{{ phone(r) }}{% endif %}
+    <p class="visa-scope">{{ icon('map-pin', 13) }} {{ r.applies_to }}</p>
+    {{ v.source(r) }}
+  </li>
+{% endmacro %}
+
+{% macro phone(r) %}
+  {% if r.is_verified and not r.is_outdated %}<p class="ar-phone"><a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a></p>
+  {% else %}<p class="ar-phone-wait">{{ icon('clock', 14) }} A number is recorded but an administrator has not checked it yet, so it is not shown. Open the official source for it.</p>{% endif %}
+{% endmacro %}
+
+{% macro sections(topic) %}
+  {% for s in topic.sections %}<section class="dashboard-card" aria-labelledby="t-{{ s.key }}"><h2 class="card-title" id="t-{{ s.key }}">{{ s.label }}</h2><ul class="visa-rules">{% for r in s.records %}{{ record(r) }}{% endfor %}</ul></section>{% endfor %}
+{% endmacro %}
+
+{# What other parts of Globify already hold on the subject. #}
+{% macro related(topic) %}
+  {% if topic.visa_rules %}<section class="dashboard-card" aria-labelledby="t-visa"><div class="card-head"><h2 class="card-title" id="t-visa">From your Visa Center</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.visa') }}">Open {{ icon('arrow-right', 14) }}</a></div><ul class="visa-rules">{% for r in topic.visa_rules %}{{ v.rule(r) }}{% endfor %}</ul></section>{% endif %}
+  {% for heading, info, href in topic.related %}<section class="dashboard-card"><div class="card-head"><h2 class="card-title">{{ heading }}</h2><a class="btn btn-ghost btn-sm" href="{{ href }}">Open page {{ icon('arrow-right', 14) }}</a></div><p class="visa-text">{{ info.summary }}</p>{{ v.source(info) }}</section>{% endfor %}
+{% endmacro %}
+
+{% macro notes(topic, where) %}
+  {% if topic.others %}<p class="visa-none">{{ icon('users', 15) }} <span>{{ topic.others }} record{{ ' is' if topic.others == 1 else 's are' }} only for another nationality or visa type and not shown here. {% if topic.key in ('work', 'official') %}Rules can differ for you, so check the official page. {% endif %}Your nationality and visa type come from your <a href="{{ url_for('student.visa') }}">Visa Center</a>.</span></p>{% endif %}
+  {% if topic.missing %}<p class="visa-none">{{ icon('info', 15) }} <span><strong>Not recorded for {{ where }} yet:</strong> {{ topic.missing|join(', ') }}. We do not guess. Use the official links, or save your own below.</span></p>{% endif %}
+{% endmacro %}
+
+{% macro advice(topic) %}
+  {% if topic.advice %}<section class="dashboard-card ar-advice" aria-labelledby="advice-title"><h2 class="card-title" id="advice-title">{{ icon('sparkle', 17) }} General advice from Globify</h2>
+    <p class="card-text">The same for every destination. It is not an official rule.</p>
+    <div class="ar-advice-grid">{% for heading, lines in topic.advice %}<div><h3>{{ heading }}</h3><ul class="visa-bullets">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul></div>{% endfor %}</div></section>{% endif %}
+{% endmacro %}
+
+{% macro official_links(topic) %}
+  {% if topic.links %}<section class="dashboard-card" aria-labelledby="links-title"><h2 class="card-title" id="links-title">{{ icon('external', 17) }} Official websites</h2>{{ v.links(topic.links) }}</section>{% endif %}
+{% endmacro %}
+
+{% macro delete_button(plan, kind, row, what) %}
+  <form method="post" action="{{ url_for('student.arrival_row_delete', plan_id=plan.id, kind=kind, row_id=row.id) }}" data-confirm="Delete '{{ what }}'?" data-confirm-title="Delete?" data-confirm-label="Delete">{{ csrf() }}<button class="icon-btn" type="submit" aria-label="Delete {{ what }}" title="Delete">{{ icon('trash', 16) }}</button></form>
+{% endmacro %}
+
+{# Links the student saved for a topic. #}
+{% macro saved(plan, key, form, title='Your saved links', hint='') %}
+  {% set rows = plan.links|selectattr('topic', 'equalto', key)|list %}
+  <section class="dashboard-card" id="saved" aria-labelledby="saved-title"><h2 class="card-title" id="saved-title">{{ icon('bookmark', 17) }} {{ title }}</h2>
+    {% if hint %}<p class="card-text">{{ hint }}</p>{% endif %}
+    {% if rows %}<ul class="ar-rows">{% for l in rows %}<li><div>{{ external_link(l.url, l.title) }} <span class="text-muted text-sm">{{ l.url|url_host }}</span>{% if l.notes %}<p class="text-sm">{{ l.notes }}</p>{% endif %}</div>{{ delete_button(plan, 'links', l, l.title) }}</li>{% endfor %}</ul>
+    {% else %}<p class="card-text text-muted">Nothing saved yet.</p>{% endif %}
+    <details class="visa-edit"><summary>Add a link</summary><form method="post" action="{{ url_for('student.arrival_link_add', plan_id=plan.id, key=key) }}">{{ form.hidden_tag() }}
+      <div class="visa-filter-grid">{{ render_field(form.title) }}{{ render_field(form.url, placeholder='https://') }}{{ render_field(form.notes) }}</div><div class="form-actions"><button class="btn btn-secondary btn-sm" type="submit">Save link</button></div></form></details></section>
+{% endmacro %}
+
+{% macro budget(money, plan) %}
+  <section class="dashboard-card" aria-labelledby="money-title"><h2 class="card-title" id="money-title">{{ icon('wallet', 17) }} Your living budget</h2>
+    {% if money.estimate is not none %}<p class="visa-amount">{{ v.amount(money.estimate, money.currency) }} <span>per month</span></p>
+      <p class="visa-text">{{ money.source }}. {% if money.verified is none %}These are your own figures.{% elif money.verified %}Verified.{% else %}Awaiting verification.{% endif %}{% if money.url %} {{ external_link(money.url) }}{% endif %}</p>
+    {% else %}{{ v.not_recorded('No estimate for ' ~ plan.country.name_in_sentence ~ ' yet. Save a budget plan with your own living costs to see it here.') }}{% endif %}
+    <div class="dl-buttons"><a class="btn btn-secondary btn-sm" href="{{ url_for('student.budget_plan', plan_id=money.plan.id) if money.plan else url_for('main.cost_calculator') }}">{{ icon('calculator', 15) }} {{ 'Open your budget plan' if money.plan else 'Cost and budget planner' }}</a></div></section>
+{% endmacro %}
+
+{% macro link_for(entry, plan) -%}
+  {% set k = entry.link_to %}
+  {% if k == 'visa' %}{{ url_for('student.visa') }}{% elif k == 'documents' %}{{ url_for('student.documents') }}{% elif k == 'stays' %}{{ url_for('student.arrival_accommodation', plan_id=plan.id) }}
+  {%- elif k == 'flights' %}{{ url_for('student.arrival_travel', plan_id=plan.id) }}{% elif k == 'contacts' %}{{ url_for('student.arrival_emergency', plan=plan.id) }}{% elif k == 'budget' %}{{ url_for('student.budget') }}
+  {%- elif k %}{{ url_for('student.arrival_guide', plan_id=plan.id, key=k) }}{% endif %}
+{%- endmacro %}
+
+{% macro task_form(plan, e, action, label, origin, cls='btn btn-ghost btn-sm') %}
+  <form method="post" action="{{ url_for('student.arrival_task_status', plan_id=plan.id, key=e.key) }}">{{ csrf() }}<input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="from" value="{{ origin }}"><button class="{{ cls }}" type="submit">{{ label }}<span class="visually-hidden">: {{ e.title }}</span></button></form>
+{% endmacro %}
+
+{# A task with its tick box, dates, notes and edit form. `origin` brings the student back to the same page. #}
+{% macro task(plan, e, periods, origin='checklist') %}
+  {% set href = link_for(e, plan)|trim %}
+  <li class="ar-task{% if e.is_done %} is-done{% endif %}" id="{{ e.key }}">
+    <form method="post" action="{{ url_for('student.arrival_task_status', plan_id=plan.id, key=e.key) }}">{{ csrf() }}<input type="hidden" name="action" value="{{ 'open' if e.is_done else 'done' }}"><input type="hidden" name="from" value="{{ origin }}">
+      <button class="ar-tick" type="submit" aria-pressed="{{ 'true' if e.is_done else 'false' }}" aria-label="{{ 'Mark as not done' if e.is_done else 'Mark as done' }}: {{ e.title }}">{{ icon('check', 14) }}</button></form>
+    <div class="ar-task-main"><h3 class="ar-task-title">{{ e.title }}</h3>{% if e.detail %}<p class="text-sm">{{ e.detail }}</p>{% endif %}
+      <p class="ar-task-meta">
+        {% if e.due %}<span{% if e.is_late and e.own_date %} class="text-danger"{% endif %}>{{ icon('calendar', 13) }} {% if e.own_date %}{{ 'Overdue since' if e.is_late else 'Your date:' }}{% else %}Suggested:{% endif %} {{ e.due|date }}</span>{% endif %}
+        {% if e.is_personal %}<span>{{ icon('user', 13) }} Your own task</span>{% endif %}
+        {% if e.hint %}<span>{{ icon('info', 13) }} {{ e.hint }}</span>{% endif %}
+        {% if href %}<a href="{{ href }}">Open {{ {'visa': 'Visa Center', 'documents': 'my documents', 'stays': 'accommodation', 'flights': 'flights and airport', 'contacts': 'contacts', 'budget': 'budget'}.get(e.link_to, 'guide') }}<span class="visually-hidden"> for {{ e.title }}</span></a>{% endif %}</p>
+      {% if e.is_sourced %}{{ v.source(e.item) }}{% endif %}
+      {% if e.notes %}<p class="visa-note"><strong>Your note:</strong> {{ e.notes }}</p>{% endif %}
+      <details class="visa-edit"><summary>Date and notes<span class="visually-hidden"> for {{ e.title }}</span></summary>
+        <form method="post" action="{{ url_for('student.arrival_task_edit', plan_id=plan.id, key=e.key) }}">{{ csrf() }}<input type="hidden" name="from" value="{{ origin }}">
+          <div class="visa-two"><div class="form-group"><label class="form-label" for="d-{{ e.key }}">Your own date</label><input class="input" type="date" id="d-{{ e.key }}" name="due_date" value="{{ e.own_date.isoformat() if e.own_date else '' }}"><p class="form-help">You get reminders for it in the Deadline Center.{% if not e.is_personal %} Empty: the suggested date.{% endif %}</p></div>
+          {% if origin == 'planner' %}<div class="form-group"><label class="form-label" for="p-{{ e.key }}">Or move to</label><select class="input select" id="p-{{ e.key }}" name="period"><option value="">Keep where it is</option>{% for key, label, a, b, day in periods if day is not none and key != e.period %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>{% endif %}</div>
+          <div class="form-group"><label class="form-label" for="n-{{ e.key }}">Notes</label><textarea class="input" rows="2" maxlength="2000" id="n-{{ e.key }}" name="notes">{{ e.notes or '' }}</textarea></div>
+          <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save</button></div></form>
+        {% if e.is_personal %}<form method="post" action="{{ url_for('student.arrival_task_delete', plan_id=plan.id, key=e.key) }}" data-confirm="Delete '{{ e.title }}'?" data-confirm-title="Delete task?" data-confirm-label="Delete">{{ csrf() }}<input type="hidden" name="from" value="{{ origin }}"><button class="btn btn-ghost btn-sm" type="submit">{{ icon('trash', 15) }} Delete task</button></form>
+        {% else %}{{ task_form(plan, e, 'hide', 'Does not apply to me', origin) }}{% endif %}
+      </details></div>
+  </li>
+{% endmacro %}
+
+{% macro hidden_tasks(plan, hidden, origin) %}
+  {% if hidden %}<details class="dashboard-card visa-another"><summary>Removed from your list ({{ hidden|length }})</summary><ul class="ar-rows">{% for e in hidden %}<li><div>{{ e.title }}</div>{{ task_form(plan, e, 'show', 'Bring back', origin) }}</li>{% endfor %}</ul></details>{% endif %}
+{% endmacro %}
+
+{% macro add_task(plan, form, lists, groups, periods, origin) %}
+  <section class="dashboard-card" aria-labelledby="add-title"><h2 class="card-title" id="add-title">{{ icon('plus', 17) }} Add your own task</h2>
+    <form method="post" action="{{ url_for('student.arrival_task_add', plan_id=plan.id) }}">{{ form.hidden_tag() }}<input type="hidden" name="from" value="{{ origin }}">
+      {{ render_field(form.title, placeholder='e.g. Pick up my keys') }}
+      <div class="visa-filter-grid">
+        <div class="form-group"><label class="form-label" for="new-list">Checklist</label><select class="input select" id="new-list" name="checklist">{% for key, label in lists %}<option value="{{ key }}"{% if key == form.checklist.data %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+        {% if groups %}{{ render_field(form.group) }}{% endif %}
+        {% if periods %}<div class="form-group"><label class="form-label" for="new-period">When</label><select class="input select" id="new-period" name="period"><option value="">Choose a date instead</option>{% for key, label, a, b, day in periods if day is not none %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>{% endif %}
+        {{ render_field(form.due_date, type='date') }}</div>
+      {{ render_field(form.notes) }}
+      <div class="form-actions"><button class="btn btn-secondary btn-sm" type="submit">Add task</button></div></form></section>
+{% endmacro %}
+
+{% macro not_a_service() %}
+  <div class="alert alert-danger" role="note">{{ icon('alert') }}<div><strong>Globify is not an emergency service.</strong><p>Nobody here reads or answers emergencies. If you or somebody else is in danger, call the local emergency number now.</p></div></div>
+{% endmacro %}
+
+{% macro numbers(rows) %}
+  <ul class="ar-numbers">{% for label, records in rows %}{% for r in records %}<li><h3>{{ r.title }}</h3><p class="text-sm text-muted">{{ label }} · {{ r.applies_to }}</p>{% if r.is_outdated %}<p class="ar-phone-wait">Marked as outdated. Use the official page.</p>{% else %}{% if r.phone %}{{ phone(r) }}{% endif %}{% if r.detail and (r.is_verified or not r.phone) %}<p class="visa-text">{{ r.detail }}</p>{% endif %}{% endif %}{{ v.source(r) }}</li>{% endfor %}{% endfor %}</ul>
+{% endmacro %}

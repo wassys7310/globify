@@ -1,0 +1,144 @@
+{# Components for the expert workspace. Import "with context". #}
+{% from "macros/ui.html" import badge, local_time %}
+
+{% macro review_form(doc, next_url, endpoint='expert.document_review') %}
+  <details class="review-box"{% if doc.status == 'pending_review' %} open{% endif %}>
+    <summary class="btn btn-secondary btn-sm">{{ 'Review' if doc.status == 'pending_review' else 'Change decision' }}</summary>
+    <form class="form review-form" method="post" action="{{ url_for(endpoint, document_id=doc.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <fieldset class="review-choices">
+        <legend class="visually-hidden">Decision for {{ doc.title }}</legend>
+        <label class="choice"><input type="radio" name="status" value="verified" {% if doc.status == 'verified' %}checked{% endif %} required><span>{{ icon('check', 14) }} Verified</span></label>
+        <label class="choice"><input type="radio" name="status" value="rejected" {% if doc.status == 'rejected' %}checked{% endif %}><span>{{ icon('alert', 14) }} Needs changes</span></label>
+        {% if doc.status != 'pending_review' %}<label class="choice"><input type="radio" name="status" value="pending_review"><span>Back to pending</span></label>{% endif %}
+      </fieldset>
+      <label class="form-label" for="note-{{ doc.id }}">Feedback <span class="text-muted">(required for "Needs changes")</span></label>
+      <textarea class="input" id="note-{{ doc.id }}" name="note" rows="3" maxlength="2000" placeholder="What should the student change?">{{ doc.review_note or '' }}</textarea>
+      <button class="btn btn-primary btn-sm" type="submit">Save decision</button>
+    </form>
+  </details>
+{% endmacro %}
+
+{% macro doc_row(doc, next_url, show_student=False) %}
+  <li class="doc-row review-row" id="doc-{{ doc.id }}">
+    <span class="doc-icon doc-{{ 'pdf' if doc.mime_type == 'application/pdf' else ('img' if doc.mime_type and doc.mime_type.startswith('image/') else 'word') }}" aria-hidden="true">
+      {{ 'PDF' if doc.mime_type == 'application/pdf' else ('IMG' if doc.mime_type and doc.mime_type.startswith('image/') else 'DOC') }}
+    </span>
+    <div class="doc-main">
+      <a class="list-title" href="{{ url_for('expert.document_detail', document_id=doc.id) }}">{{ doc.title }}</a>
+      <span class="list-meta">
+        {% if show_student %}<a href="{{ url_for('expert.student_detail', student_id=doc.student_id, tab='documents') }}">{{ doc.student.full_name }}</a> · {% endif %}
+        {{ doc.category_label }} · {{ doc.size_bytes|file_size }} · uploaded {{ doc.uploaded_at|time_ago }}{% if doc.application %} · {{ doc.application.program.name }}{% endif %}
+      </span>
+      {% if doc.review_note and doc.status != 'pending_review' %}<p class="doc-note doc-note-{{ doc.status_tone }}">{{ icon('message', 14) }} <span>{{ doc.review_note }}</span></p>{% endif %}
+      {{ review_form(doc, next_url) }}
+    </div>
+    <div class="doc-side">
+      {{ badge(doc.status_label, doc.status_tone) }}
+      <div class="doc-actions">
+        <a class="icon-btn" href="{{ url_for('expert.document_detail', document_id=doc.id) }}" aria-label="Review page for {{ doc.title }}" title="Review page">{{ icon('file-check', 18) }}</a>
+        <a class="icon-btn" href="{{ url_for('files.view', document_id=doc.id) }}" target="_blank" rel="noopener" aria-label="Open {{ doc.title }}" title="Open">{{ icon('eye', 18) }}</a>
+        <a class="icon-btn" href="{{ url_for('files.download', document_id=doc.id) }}" aria-label="Download {{ doc.title }}" title="Download">{{ icon('download', 18) }}</a>
+      </div>
+    </div>
+  </li>
+{% endmacro %}
+
+{% macro request_actions(a, next_url) %}
+  <div class="appt-actions">
+    <form method="post" action="{{ url_for('expert.appointment_action', appointment_id=a.id, action='accept') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 14) }} Accept</button>
+    </form>
+    <details class="appt-more">
+      <summary class="btn btn-ghost btn-sm">Decline</summary>
+      <form class="form appt-inline" method="post" action="{{ url_for('expert.appointment_action', appointment_id=a.id, action='decline') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+        <label class="form-label" for="decline-{{ a.id }}">Reason (shared with {{ a.student.first_name }})</label>
+        <textarea class="input" id="decline-{{ a.id }}" name="reason" rows="2" maxlength="500" required placeholder="e.g. I'm away that week. Could you pick a time after the 12th?"></textarea>
+        <button class="btn btn-danger btn-sm" type="submit">Decline request</button>
+      </form>
+    </details>
+  </div>
+{% endmacro %}
+
+{% macro student_link(user) -%}
+  <a class="person-link" href="{{ url_for('expert.student_detail', student_id=user.id) }}"><span class="avatar avatar-sm" aria-hidden="true">{{ user.initials }}</span>{{ user.full_name }}</a>
+{%- endmacro %}
+
+{# Full review page for one document, shared by the expert and admin workspaces.
+   links: dict with student (url), back (url, label), review_endpoint, next (url or None) #}
+{% macro review_page(doc, student, profile, history, preview, links, review_form_endpoint) %}
+  <div class="review-layout">
+    <section class="dashboard-card review-preview" aria-labelledby="pv-title">
+      <div class="card-head"><h2 class="card-title" id="pv-title">Preview</h2>
+        <div class="doc-actions">
+          {% if preview %}<a class="btn btn-ghost btn-sm" href="{{ url_for('files.view', document_id=doc.id) }}" target="_blank" rel="noopener">{{ icon('external', 14) }} Open in new tab</a>{% endif %}
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('files.download', document_id=doc.id) }}">{{ icon('download', 14) }} Download</a>
+        </div>
+      </div>
+      {% if preview == 'image' %}
+        <figure class="preview-frame"><img src="{{ url_for('files.view', document_id=doc.id) }}" alt="Uploaded file: {{ doc.title }}" loading="lazy"></figure>
+      {% elif preview == 'pdf' %}
+        <div class="preview-placeholder">
+          <span class="doc-icon doc-pdf preview-badge" aria-hidden="true">PDF</span>
+          <p class="card-text">PDFs open in your browser's own viewer, in a new tab, so the file never runs inside this page.</p>
+          <a class="btn btn-primary btn-sm" href="{{ url_for('files.view', document_id=doc.id) }}" target="_blank" rel="noopener">{{ icon('eye', 14) }} Open the PDF</a>
+        </div>
+      {% else %}
+        <div class="preview-placeholder">
+          <span class="doc-icon doc-word preview-badge" aria-hidden="true">DOC</span>
+          <p class="card-text">Word files can't be previewed in the browser. Download the file to read it.</p>
+        </div>
+      {% endif %}
+      <dl class="detail-grid review-facts">
+        <div><dt>Category</dt><dd>{{ doc.category_label }}</dd></div>
+        <div><dt>File</dt><dd>{{ doc.original_filename }} · {{ doc.size_bytes|file_size }}</dd></div>
+        <div><dt>Uploaded</dt><dd>{{ doc.uploaded_at|datetime }} UTC</dd></div>
+        <div><dt>Linked application</dt><dd>{{ doc.application.program.name if doc.application else 'Not linked' }}</dd></div>
+      </dl>
+    </section>
+    <aside class="review-side">
+      <section class="dashboard-card" aria-labelledby="st-title">
+        <h2 class="card-title" id="st-title">Student</h2>
+        <div class="cell-person"><span class="avatar" aria-hidden="true">{{ student.initials }}</span><div><a href="{{ links.student }}"><strong>{{ student.full_name }}</strong></a><span class="list-meta">{{ profile.current_education or 'Education not set' }}{% if profile.field_of_study %} · {{ profile.field_of_study }}{% endif %}</span></div></div>
+      </section>
+      <section class="dashboard-card review-decision" aria-labelledby="dec-title">
+        <div class="card-head"><h2 class="card-title" id="dec-title">Decision</h2>{{ badge(doc.status_label, doc.status_tone) }}</div>
+        {% if doc.reviewed_by %}<p class="card-text text-sm">Last decision by {{ doc.reviewed_by.full_name }}, {{ doc.reviewed_at|time_ago }}.</p>{% endif %}
+        {% if doc.review_note and doc.status != 'pending_review' %}<p class="doc-note doc-note-{{ doc.status_tone }}">{{ icon('message', 14) }} <span>{{ doc.review_note }}</span></p>{% endif %}
+        <form class="form review-form" method="post" action="{{ url_for(review_form_endpoint, document_id=doc.id) }}" data-validate novalidate>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ links.after or request.path }}">
+          <fieldset class="review-choices">
+            <legend class="form-label">Decision for {{ doc.title }}</legend>
+            <label class="choice choice-approve"><input type="radio" name="status" value="verified" {% if doc.status == 'verified' %}checked{% endif %} required><span>{{ icon('check', 14) }} Approve as verified</span></label>
+            <label class="choice choice-reject"><input type="radio" name="status" value="rejected" {% if doc.status == 'rejected' %}checked{% endif %} data-requires-note><span>{{ icon('alert', 14) }} Request changes</span></label>
+            {% if doc.status != 'pending_review' %}<label class="choice"><input type="radio" name="status" value="pending_review"><span>{{ icon('clock', 14) }} Back to pending</span></label>{% endif %}
+          </fieldset>
+          <label class="form-label" for="review-note">Feedback or correction instructions <span class="text-muted">(required when requesting changes)</span></label>
+          <textarea class="input" id="review-note" name="note" rows="4" maxlength="2000" placeholder="e.g. The scan is cut off at the bottom. Please upload all pages, including the stamp.">{{ doc.review_note or '' }}</textarea>
+          <p class="form-help">The student is notified and sees this feedback on their documents page.</p>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save decision</button></div>
+        </form>
+        {% if links.next %}<a class="btn btn-ghost btn-sm btn-block" href="{{ links.next }}">Next document waiting for review {{ icon('arrow-right', 14) }}</a>{% endif %}
+      </section>
+      <section class="dashboard-card" aria-labelledby="hi-title">
+        <h2 class="card-title" id="hi-title">Review history</h2>
+        {% if history %}
+          <ol class="timeline history">
+            {% for h in history %}
+              <li><span class="timeline-text">
+                {% if h.action == 'document.review' %}{{ {'verified': 'Approved', 'rejected': 'Changes requested', 'pending_review': 'Moved back to pending'}.get(h.new_value, h.new_value) }}{% if h.note %}<span class="history-change">"{{ h.note|truncate(160) }}"</span>{% endif %}
+                {% elif h.action == 'document.upload' %}Uploaded
+                {% elif h.action == 'document.replace' %}New version uploaded
+                {% else %}Renamed{% if h.new_value %} to "{{ h.new_value }}"{% endif %}{% endif %}
+              </span><span class="timeline-meta">{{ h.user.full_name if h.user else 'System' }} · <time datetime="{{ h.created_at|iso_utc }}" title="{{ h.created_at|datetime }} UTC">{{ h.created_at|time_ago }}</time></span></li>
+            {% endfor %}
+          </ol>
+        {% else %}<p class="card-text text-muted">No history recorded for this file yet.</p>{% endif %}
+      </section>
+    </aside>
+  </div>
+{% endmacro %}

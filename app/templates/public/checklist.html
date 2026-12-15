@@ -1,0 +1,56 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% block title %}Application checklist{% endblock %}
+{% block content %}
+{% call page_header("Application checklist", "A general checklist of what most applications ask for. Tick items off as you go; your progress is saved in this browser only.", [("Home", url_for('main.index')), ("Application checklist", None)]) %}{% endcall %}
+{% set groups = [
+  ("Before you apply", [
+    ("research", "Shortlist programs and read each official entry requirements page"),
+    ("deadlines", "Write down every application and scholarship deadline"),
+    ("test", "Book an English or local-language test if one is required"),
+    ("budget", "Estimate your costs and check how you will show proof of funds"),
+  ]),
+  ("Documents", [
+    ("passport", "Passport valid for your whole planned stay"),
+    ("transcripts", "Academic transcripts and degree certificates"),
+    ("translations", "Certified translations, if your documents are not in an accepted language"),
+    ("cv", "CV in the format the university asks for"),
+    ("sop", "Statement of purpose or motivation letter tailored to each program"),
+    ("lor", "Recommendation letters, with referees contacted early"),
+    ("scores", "Language test score report"),
+    ("portfolio", "Portfolio or writing sample, if requested"),
+  ]),
+  ("Submitting", [
+    ("portal", "Create an account on each official application portal"),
+    ("fee", "Check whether there is an application fee and how to pay it"),
+    ("review", "Ask someone to review your application before submitting"),
+    ("confirm", "Save the submission confirmation for every application"),
+  ]),
+  ("After an offer", [
+    ("accept", "Accept your offer and pay any deposit before its deadline"),
+    ("visa", "Start your visa or permit application using official guidance"),
+    ("housing", "Arrange accommodation and health insurance"),
+    ("travel", "Book travel and plan your arrival registration"),
+  ]),
+] %}
+<section class="section-tight">
+  <div class="container container-narrow">
+    <div class="card checklist-card" data-checklist="public-application-checklist">
+      <div class="checklist-progress">
+        <span><strong data-checklist-count>0</strong> of <span data-checklist-total>0</span> done</span>
+        <div class="progress progress-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Checklist progress"><span class="progress-fill" data-checklist-bar style="width:0%"></span></div>
+        <button class="btn btn-ghost btn-sm" type="button" data-checklist-reset>Reset</button>
+      </div>
+      {% for title, items in groups %}
+        <fieldset class="checklist-group">
+          <legend>{{ title }}</legend>
+          {% for key, label in items %}
+            <label class="check-item"><input type="checkbox" name="{{ key }}"><span>{{ label }}</span></label>
+          {% endfor %}
+        </fieldset>
+      {% endfor %}
+    </div>
+    <p class="catalog-disclaimer">{{ icon('info', 16) }} Requirements differ by university and country. The official program page always takes priority over this list.</p>
+  </div>
+</section>
+{% endblock %}

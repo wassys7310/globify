@@ -1,0 +1,41 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb, badge %}
+{% block title %}Roles and permissions{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('admin.dashboard')), ('Roles and permissions', None)]) }}{% endblock %}
+{% block page_title %}Roles and permissions{% endblock %}
+{% block page_subtitle %}Every account has exactly one role. These rules are enforced by the server on every request, not by hiding buttons.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">{{ icon('plus', 16) }} New account</a>{% endblock %}
+{% block content %}
+<div class="role-cards">
+  {% for role, label in roles.items() %}{% set c = counts.get(role, {'active': 0, 'inactive': 0}) %}
+    <a class="role-card role-card-{{ role }}" href="{{ url_for('admin.users', role=role) }}">
+      <span class="role-card-icon" aria-hidden="true">{{ icon({'student': 'graduation', 'expert': 'user', 'admin': 'shield'}[role], 20) }}</span>
+      <span class="role-card-title">{{ label }}</span>
+      <span class="role-card-count">{{ c.active }}</span>
+      <span class="role-card-meta">active{% if c.inactive %} · {{ c.inactive }} deactivated{% endif %}</span>
+    </a>
+  {% endfor %}
+</div>
+<section class="dashboard-card" aria-labelledby="perm-title">
+  <h2 class="card-title" id="perm-title">What each role can do</h2>
+  <div class="table-wrap"><table class="table perm-table">
+    <caption class="visually-hidden">Permissions by role</caption>
+    <thead><tr><th scope="col">Permission</th>{% for role, label in roles.items() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for text, values in permissions %}
+        <tr><th scope="row" class="perm-name">{{ text }}</th>
+          {% for v in values %}<td>{% if v is sameas true %}<span class="perm perm-yes">{{ icon('check', 14) }}<span class="visually-hidden">Yes</span></span>{% elif v is sameas false %}<span class="perm perm-no" aria-label="No">—</span>{% else %}<span class="perm perm-scoped">{{ v }}</span>{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="card-footnote">{{ icon('shield', 13) }} Experts can only open students an administrator has assigned to them; any other student, document or task returns "not found". Uploaded files are never public: every download checks the signed-in account first.</p>
+</section>
+<section class="dashboard-card" aria-labelledby="chg-title">
+  <h2 class="card-title" id="chg-title">Recent account status changes</h2>
+  {% if changes %}
+    <ul class="list">{% for l in changes %}<li class="list-row"><span class="list-body"><span class="list-title">Account #{{ l.entity_id }} {{ 'activated' if l.new_value in ('True', '1', 'true') else 'deactivated' }}</span><span class="list-meta">by {{ l.user.full_name if l.user else 'System' }} · {{ l.created_at|time_ago }}</span></span>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.user_edit', user_id=l.entity_id) }}">Open</a></li>{% endfor %}</ul>
+  {% else %}<p class="card-text text-muted">No accounts have been activated or deactivated yet.</p>{% endif %}
+  <p class="card-footnote">To change someone's role, create a new account with the right role. Roles are not edited in place, so an account can never quietly gain administrator access.</p>
+</section>
+{% endblock %}

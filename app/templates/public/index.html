@@ -1,0 +1,521 @@
+{% extends "layouts/public.html" %}
+{% from "macros/ui.html" import badge %}
+{% from "macros/catalog.html" import country_card, country_code, university_card, program_card, card_actions, source_flag with context %}
+{% block title %}Your global education journey starts here{% endblock %}
+{% block meta_description %}Discover universities, programs, scholarships and destinations, estimate your costs and manage your whole study abroad journey in one place.{% endblock %}
+{% block body_class %}public home{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/home.js') }}" defer></script>{% endblock %}
+
+{# Country and degree selects, shared by three of the hero search tabs. #}
+{% macro country_and_degree(prefix) %}
+            <div class="finder-field">
+              <label class="form-label" for="{{ prefix }}-country">Country</label>
+              <select class="input select" id="{{ prefix }}-country" name="country">
+                <option value="">Any country</option>
+                {% for value, label in program_options.countries %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="finder-field">
+              <label class="form-label" for="{{ prefix }}-level">Degree</label>
+              <select class="input select" id="{{ prefix }}-level" name="level">
+                <option value="">Any degree</option>
+                {% for level in program_options.levels %}<option value="{{ level }}">{{ level }}</option>{% endfor %}
+              </select>
+            </div>
+{% endmacro %}
+{% macro directory_search(prefix, action, placeholder, button) %}
+          <form class="finder-filters is-short" method="get" action="{{ action }}" data-drop-empty>
+            <div class="finder-field finder-field-wide">
+              <label class="form-label" for="{{ prefix }}-q">Keyword <span class="text-muted">(optional)</span></label>
+              <input class="input" type="search" id="{{ prefix }}-q" name="q" maxlength="100" placeholder="{{ placeholder }}">
+            </div>
+            {{ country_and_degree(prefix) }}
+            <button class="btn btn-accent finder-submit" type="submit">{{ icon('search', 16) }} {{ button }}</button>
+          </form>
+{% endmacro %}
+{% macro count_of(number, noun, plural=None) -%}
+  <strong>{{ number }}</strong> {{ noun if number == 1 else (plural or noun ~ 's') }}
+{%- endmacro %}
+
+{% block content %}
+{% set student = current_user.is_authenticated and current_user.is_student %}
+{% set student_tools = student or not current_user.is_authenticated %}
+{# "Build my study plan": the roadmap for students, an account for visitors, the dashboard for staff. #}
+{% if student %}{% set plan_url = url_for('student.roadmap') %}
+{% elif current_user.is_authenticated %}{% set plan_url = dashboard_url %}
+{% else %}{% set plan_url = url_for('auth.register') %}{% endif %}
+
+{# ============================== Hero ============================== #}
+<section class="home-hero" aria-labelledby="hero-title">
+  <div class="container home-hero-grid">
+    <div class="home-hero-copy">
+      <h1 id="hero-title" class="home-hero-title">Your Global Education Journey <span class="hero-underline">Starts Here.</span></h1>
+      <p class="home-hero-lead">Discover the right universities, explore opportunities, find scholarships and manage your entire study abroad journey in one place.</p>
+
+      <div class="hero-finder" data-tabs>
+        <div class="hero-finder-tabs" role="tablist" aria-label="What are you looking for?">
+          <button class="hero-tab" type="button" role="tab" id="tab-all" aria-controls="panel-all" aria-selected="true">{{ icon('search', 16) }}<span>Everything</span></button>
+          <button class="hero-tab" type="button" role="tab" id="tab-programs" aria-controls="panel-programs" aria-selected="false" tabindex="-1">{{ icon('book', 16) }}<span>Programs</span></button>
+          <button class="hero-tab" type="button" role="tab" id="tab-universities" aria-controls="panel-universities" aria-selected="false" tabindex="-1">{{ icon('university', 16) }}<span>Universities</span></button>
+          <button class="hero-tab" type="button" role="tab" id="tab-scholarships" aria-controls="panel-scholarships" aria-selected="false" tabindex="-1">{{ icon('award', 16) }}<span>Scholarships</span></button>
+        </div>
+        <div class="hero-finder-panel" role="tabpanel" id="panel-all" aria-labelledby="tab-all">
+          <form class="finder-search" method="get" action="{{ url_for('main.search') }}" role="search" data-search-box>
+            <label class="visually-hidden" for="hero-search">Search universities, programs, countries, scholarships and guides</label>
+            <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 20) }}</span>
+            <input class="input" type="search" id="hero-search" name="q" maxlength="100" autocomplete="off" required minlength="2"
+                   placeholder="University, program, country or scholarship" data-search-input data-clearable>
+            <button class="btn btn-accent" type="submit">Search</button>
+          </form>
+          <p class="finder-hint">Try <a href="{{ url_for('main.search', q='data science') }}">data science</a>, <a href="{{ url_for('main.search', q='Milan') }}">Milan</a> or <a href="{{ url_for('main.search', q='DAAD') }}">DAAD</a>.</p>
+        </div>
+        <div class="hero-finder-panel" role="tabpanel" id="panel-programs" aria-labelledby="tab-programs">
+          <form class="finder-filters" method="get" action="{{ url_for('programs.index') }}" data-drop-empty>
+            <div class="finder-field finder-field-wide">
+              <label class="form-label" for="pf-q">Keyword <span class="text-muted">(optional)</span></label>
+              <input class="input" type="search" id="pf-q" name="q" maxlength="100" placeholder="e.g. machine learning">
+            </div>
+            {{ country_and_degree('pf') }}
+            <div class="finder-field">
+              <label class="form-label" for="pf-field">Field</label>
+              <select class="input select" id="pf-field" name="field">
+                <option value="">Any field</option>
+                {% for f in program_options.fields %}<option value="{{ f }}">{{ f }}</option>{% endfor %}
+              </select>
+            </div>
+            <button class="btn btn-accent finder-submit" type="submit">{{ icon('search', 16) }} Show programs</button>
+          </form>
+        </div>
+        <div class="hero-finder-panel" role="tabpanel" id="panel-universities" aria-labelledby="tab-universities">
+          {{ directory_search('uf', url_for('universities.index'), 'Name, city or study area', 'Show universities') }}
+        </div>
+        <div class="hero-finder-panel" role="tabpanel" id="panel-scholarships" aria-labelledby="tab-scholarships">
+          {{ directory_search('sf', url_for('scholarships.index'), 'Name or provider', 'Show scholarships') }}
+        </div>
+      </div>
+
+      <div class="home-hero-actions">
+        {% if current_user.is_authenticated %}<a class="btn btn-light btn-lg" href="{{ dashboard_url }}">Go to my dashboard</a>
+        {% else %}<a class="btn btn-light btn-lg" href="{{ url_for('auth.register') }}">Create your free account</a>{% endif %}
+        <a class="btn btn-outline-light btn-lg" href="{{ url_for('finder.index') }}">{{ icon('compass', 18) }} Find my options</a>
+      </div>
+      <p class="hero-footnote">{{ icon('shield', 16) }} Free for students. Guidance and information, never admission guarantees.</p>
+    </div>
+
+    <div class="hero-scene">
+      {% if globe_stops %}
+      {# home.js draws the globe from the links below, so the same destinations work without it. #}
+      <div class="globe" data-globe>
+        <canvas class="globe-canvas" aria-hidden="true"></canvas>
+        <button class="globe-toggle" type="button" data-globe-toggle aria-label="Pause the globe" hidden>
+          <span data-icon-pause>{{ icon('pause', 16) }}</span><span data-icon-play hidden>{{ icon('play', 16) }}</span>
+        </button>
+        <nav class="globe-stops" aria-label="Destinations on the globe">
+          <ul>
+            {% for c, lat, lng in globe_stops %}
+              {% set n_uni = c.universities|length %}{% set n_prog = program_counts.get(c.id, 0) %}
+              <li><a class="globe-stop" href="{{ url_for('main.country', slug=c.slug) }}" data-lat="{{ lat }}" data-lng="{{ lng }}">
+                {{ country_code(c) }}<span class="globe-stop-text"><span class="globe-stop-name">{{ c.name }}</span><span class="globe-stop-meta">{{ n_uni }} universit{{ 'y' if n_uni == 1 else 'ies' }}, {{ n_prog }} program{{ '' if n_prog == 1 else 's' }}</span></span>
+              </a></li>
+            {% endfor %}
+          </ul>
+        </nav>
+      </div>
+      {% endif %}
+
+      <figure class="hero-preview" aria-label="Sample preview of the application tracker">
+        <div class="preview-head">
+          <span class="preview-title">{{ icon('clipboard', 16) }} My applications</span>
+          <span class="badge badge-neutral">Sample</span>
+        </div>
+        <ul class="preview-list">
+          {% for logo, program, place, status, tone, pct in [
+            ('PoliMi', 'MSc Computer Science', 'Politecnico di Milano, Italy', 'Documents pending', 'warning', 35),
+            ('TUD', 'MSc Embedded Systems', 'TU Delft, Netherlands', 'Ready to submit', 'info', 60),
+            ('KTH', 'MSc Machine Learning', 'KTH, Sweden', 'Submitted', 'success', 85)] %}
+          <li class="preview-row">
+            <span class="preview-logo" aria-hidden="true">{{ logo }}</span>
+            <span class="preview-info"><strong>{{ program }}</strong><span>{{ place }}</span></span>
+            <span class="badge badge-{{ tone }}">{{ status }}</span>
+            <span class="preview-progress"><span style="width:{{ pct }}%"></span></span>
+          </li>
+          {% endfor %}
+        </ul>
+        <div class="preview-checklist">
+          <span class="preview-subtitle">Documents</span>
+          <ul>
+            <li class="is-done">{{ icon('check', 14) }} Passport</li>
+            <li class="is-done">{{ icon('check', 14) }} Transcript</li>
+            <li class="is-done">{{ icon('check', 14) }} CV</li>
+            <li>{{ icon('clock', 14) }} Statement</li>
+          </ul>
+        </div>
+        <figcaption class="visually-hidden">Illustrative example with sample applications and a document checklist.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="container">
+    <h2 class="visually-hidden">What is listed on {{ app_name }} today</h2>
+    <ul class="hero-stats">
+      <li><a href="{{ url_for('main.destinations') }}">{{ count_of(counts.countries, 'destination') }}</a></li>
+      <li><a href="{{ url_for('universities.index') }}">{{ count_of(counts.universities, 'university', 'universities') }}</a></li>
+      <li><a href="{{ url_for('programs.index') }}">{{ count_of(counts.programs, 'program') }}</a></li>
+      <li><a href="{{ url_for('scholarships.index') }}">{{ count_of(counts.scholarships, 'scholarship') }}</a></li>
+      <li><a href="{{ url_for('main.guides') }}">{{ count_of(counts.guides, 'guide') }}</a></li>
+    </ul>
+    {% if has_demo %}<p class="stats-note">{{ icon('info', 14) }} Counted live. Catalogue entries marked "Demo data" are examples: verify every detail with the official source.</p>{% endif %}
+  </div>
+</section>
+
+{# ============================== Destinations ============================== #}
+{% if destination_cards %}
+<section class="home-section" id="destinations" aria-labelledby="dest-title">
+  <div class="container">
+    <div class="home-section-head with-action">
+      <div>
+        <h2 id="dest-title" class="section-title">Where could you study?</h2>
+        <p class="section-lead">Languages, popular fields and what is listed for each country. Open one for its full guide and official links.</p>
+      </div>
+      <a class="link-more" href="{{ url_for('main.destinations') }}">All destinations {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div data-regions>
+      <div class="region-tabs" role="group" aria-label="Show destinations in">
+        {% for key, label, number in region_tabs %}
+          <button class="region-tab" type="button" data-region="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}{% if key != 'featured' %} <span class="region-count">{{ number }}</span>{% endif %}</button>
+        {% endfor %}
+      </div>
+      <p class="visually-hidden" role="status" data-region-status></p>
+      <ul class="dest-grid">
+        {% for c, keys in destination_cards %}
+          <li class="dest-item" data-in="{{ keys|join(' ') }}"{% if 'featured' not in keys %} hidden{% endif %}>
+            {{ country_card(c, program_counts.get(c.id, 0)) }}
+          </li>
+        {% endfor %}
+        <li class="dest-item dest-all">
+          <a class="dest-all-card" href="{{ url_for('main.destinations') }}">
+            {{ icon('globe', 28) }}<strong>See all {{ counts.countries }} destinations</strong><span>Browse every country, or filter the list by region.</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ============================== Universities ============================== #}
+{% if featured_universities %}
+<section class="home-section band-white" id="universities" aria-labelledby="uni-title">
+  <div class="container">
+    <div class="home-section-head with-action">
+      <div>
+        <h2 id="uni-title" class="section-title">Featured universities</h2>
+        <p class="section-lead">A selection from the directory. Each record links to the university's official website.</p>
+      </div>
+      <a class="link-more" href="{{ url_for('universities.index') }}">Browse universities {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div class="results-grid">{% for u in featured_universities %}{{ university_card(u) }}{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+
+{# ============================== Programs ============================== #}
+{% if popular_programs %}
+<section class="home-section" id="programs" aria-labelledby="prog-title">
+  <div class="container">
+    <div class="home-section-head with-action">
+      <div>
+        <h2 id="prog-title" class="section-title">Programs to explore</h2>
+        <p class="section-lead">Only confirmed details are shown. Anything not yet verified says so.</p>
+      </div>
+      <a class="link-more" href="{{ url_for('programs.index') }}">Search programs {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div class="results-grid">{% for p in popular_programs %}{{ program_card(p) }}{% endfor %}</div>
+  </div>
+</section>
+{% endif %}
+
+{# ============================== Scholarships ============================== #}
+{% if scholarships %}
+<section class="home-section home-awards" id="scholarships" aria-labelledby="sch-title">
+  <div class="container awards-split">
+    <div class="awards-intro">
+      <h2 id="sch-title" class="section-title">Funding that could pay your way</h2>
+      <p class="section-lead">Scholarships from governments, universities and the EU. Eligibility is decided by each provider, so every record points you to the official call.</p>
+      <p class="awards-levels-label" id="awards-levels">Show funding for</p>
+      <ul class="awards-levels" aria-labelledby="awards-levels">
+        {% for level in ('Bachelor', 'Master', 'PhD') %}<li><a href="{{ url_for('scholarships.index', level=level) }}">{{ level }}</a></li>{% endfor %}
+      </ul>
+      <a class="btn btn-accent" href="{{ url_for('scholarships.index') }}">Find scholarships</a>
+    </div>
+    <div class="award-list">
+      {% for s in scholarships %}
+      <article class="award">
+        <div class="award-stub">
+          <span class="award-stub-label">Funding</span>
+          <strong>{{ s.funding_type or s.type_label or 'See the official call' }}</strong>
+        </div>
+        <div class="award-main">
+          <div class="award-top">{{ badge(s.status_label, s.status_tone) }}{{ source_flag(s) }}</div>
+          <h3 class="award-name"><a class="stretched" href="{{ url_for('scholarships.detail', scholarship_id=s.id) }}">{{ s.name }}</a></h3>
+          <p class="award-provider">{{ s.provider or 'Provider on official page' }}</p>
+          <p class="award-meta">
+            <span>{{ icon('globe', 15) }} {{ s.country.name if s.country else 'Multiple countries' }}</span>
+            {% if s.degree_level_list %}<span>{{ icon('graduation', 15) }} {{ s.degree_level_list|join(', ') }}</span>{% endif %}
+            <span>{{ icon('calendar', 15) }} Deadline: {{ 'see official call' if s.is_verified and s.deadline_info else 'not specified' }}</span>
+          </p>
+          {{ card_actions('scholarship', s, url_for('scholarships.detail', scholarship_id=s.id), 'View scholarship') }}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ============================== Journey ============================== #}
+{% set compare_url = url_for('student.compare') if student_tools else url_for('programs.index') %}
+{# Guide-based stages link only when matching guides are published (same source as the navbar). #}
+{% set prepare = {} %}
+{% for group in public_menu() if group.key == 'prepare' %}{% for item in group.links %}{% set _ = prepare.update({item.label: item.url}) %}{% endfor %}{% endfor %}
+{% set stages = [
+  {'key': 'explore', 'icon': 'compass', 'name': 'Explore', 'title': 'See what is out there',
+   'text': 'Start wide. Look at countries, universities and programs in one place instead of dozens of tabs.',
+   'points': ['Search everything at once, or filter by degree, field, language and intake',
+              'Answer a few questions in the Study Abroad Finder',
+              'Open a country page for its official links'],
+   'href': url_for('main.destinations'), 'cta': 'Explore destinations'},
+  {'key': 'shortlist', 'icon': 'bookmark', 'name': 'Shortlist', 'title': 'Keep the ones that fit',
+   'text': 'Save what you like, then look at the options next to each other before you commit.',
+   'points': ['Save programs, universities and scholarships to one list',
+              'Compare up to four options side by side',
+              'Check your profile against the requirements listed'],
+   'href': compare_url, 'cta': 'Compare options' if student_tools else 'Browse programs'},
+  {'key': 'apply', 'icon': 'send', 'name': 'Apply', 'title': 'Run every application from one board',
+   'text': 'You apply on the university portal. ' ~ app_name ~ ' keeps track of where each application stands and what comes next.',
+   'points': ['Follow the status of each application',
+              'See deadlines and reminders in the Deadline Center',
+              'Work through a 12-step roadmap at your own pace'],
+   'href': url_for('student.applications') if student else url_for('main.checklist'),
+   'cta': 'Track applications' if student else 'See the checklist'},
+  {'key': 'documents', 'icon': 'folder', 'name': 'Documents', 'title': 'Have the right papers ready',
+   'text': 'Transcripts, test scores, CV, statement and references, kept together and linked to the applications that need them.',
+   'points': ['Upload documents to your private workspace',
+              'See what is waiting for review or needs changes',
+              'Get feedback from an expert'],
+   'href': url_for('student.documents') if student else (prepare.get('Documents') or url_for('main.checklist')),
+   'cta': 'Open my documents' if student else 'Prepare your documents'},
+  {'key': 'visa', 'icon': 'stamp', 'name': 'Visa', 'title': 'Know what the visa process asks for',
+   'text': 'Understand how student visas generally work, then follow the official immigration page for your destination.',
+   'points': ['Organise requirements, documents and finances in the Visa Center',
+              'Practise interview questions',
+              'Check the official source first: the authorities decide every visa'],
+   'href': prepare.get('Visa'), 'cta': 'Read visa guides'},
+  {'key': 'travel', 'icon': 'plane', 'name': 'Travel', 'title': 'Plan the trip itself',
+   'text': 'Flights, luggage and the first ride into the city, written down before you leave home.',
+   'points': ['Record your flights and where you will stay',
+              'Tick off a checklist before you leave',
+              'Look up airport information for your destination'],
+   'href': url_for('student.arrival') if student_tools else url_for('main.guides'),
+   'cta': 'Plan my travel' if student_tools else 'Browse guides'},
+  {'key': 'arrive', 'icon': 'home', 'name': 'Arrive', 'title': 'Settle in during your first weeks',
+   'text': 'Housing, registration, banking and daily life, in the order you will probably need them.',
+   'points': ['Follow a plan for your first 30 days',
+              'Find guides on accommodation and student life',
+              'Keep your arrival plan and checklists together'],
+   'href': prepare.get('Arrival') or prepare.get('Student life'), 'cta': 'Read arrival guides'},
+] %}
+<section class="home-section band-white" id="journey" aria-labelledby="journey-title">
+  <div class="container">
+    <div class="home-section-head">
+      <h2 id="journey-title" class="section-title">One journey, seven stops</h2>
+      <p class="section-lead">Choose a stop to see what {{ app_name }} does for you there.</p>
+    </div>
+    <div class="journey-route" data-tabs style="--tab-index:0;--stops:{{ stages|length }}">
+      <div class="route-track">
+        <div class="route-line" aria-hidden="true"><span class="route-done"></span><span class="route-plane">{{ icon('plane', 20) }}</span></div>
+        <div class="route-stops" role="tablist" aria-label="Stages of the journey">
+          {% for s in stages %}
+            <button class="route-stop" type="button" role="tab" id="stop-{{ s.key }}" aria-controls="stage-{{ s.key }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>
+              <span class="route-dot" aria-hidden="true">{{ icon(s.icon, 20) }}</span><span class="route-name">{{ s.name }}</span>
+            </button>
+          {% endfor %}
+        </div>
+      </div>
+      {% for s in stages %}
+        <div class="stage-pass" role="tabpanel" id="stage-{{ s.key }}" aria-labelledby="stop-{{ s.key }}">
+          <div class="stage-main">
+            <h3 class="stage-title">{{ s.title }}</h3>
+            <p class="stage-text">{{ s.text }}</p>
+            {% if s.href %}
+              <a class="btn btn-primary" href="{{ s.href }}">{{ s.cta }}<span class="visually-hidden"> ({{ s.name }} stage)</span> {{ icon('arrow-right', 16) }}</a>
+            {% else %}
+              <p class="stage-soon">Guides for this stage are on the way</p>
+            {% endif %}
+          </div>
+          <ul class="stage-points">{% for point in s.points %}<li>{{ icon('check', 16) }}<span>{{ point }}</span></li>{% endfor %}</ul>
+          <div class="stage-stub" aria-hidden="true">
+            <span class="stage-stub-icon">{{ icon(s.icon, 34) }}</span>
+            <span class="stage-stub-count">Stop <b>{{ loop.index }}</b> of {{ stages|length }}</span>
+            <span class="stage-stub-next">{% if loop.last %}Welcome to campus{% else %}Next: {{ loop.nextitem.name }}{% endif %}</span>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{# ============================== Features ============================== #}
+<section class="home-section" id="features" aria-labelledby="toolkit-title">
+  <div class="container">
+    <div class="home-section-head">
+      <h2 id="toolkit-title" class="section-title">Everything you need to get started</h2>
+      <p class="section-lead">{% if current_user.is_authenticated %}Open a tool to pick up where you left off.{% else %}Browse and calculate without signing up. Tools marked "Free account" save your progress.{% endif %}</p>
+    </div>
+    <div class="bento">
+      <article class="feature feature-cost">
+        <span class="feature-icon" aria-hidden="true">{{ icon('calculator', 22) }}</span>
+        <h3 class="feature-title"><a href="{{ url_for('main.cost_calculator') }}">Cost and budget planner</a></h3>
+        <p class="feature-text">Add up tuition, living and one-off costs for the whole degree, from your own figures and official pages. It never fills in numbers for you.</p>
+        <div class="budget-demo" data-budget-demo>
+          <label class="budget-demo-label" for="budget-demo">Try it: what would you spend in a month?</label>
+          <input class="budget-range" type="range" id="budget-demo" min="300" max="2500" step="50" value="900" aria-describedby="budget-demo-note">
+          <p class="budget-demo-result"><span><b data-month>€900</b> a month</span>{{ icon('arrow-right', 16) }}<span><b data-year>€10,800</b> a year</span></p>
+          <p class="budget-demo-note" id="budget-demo-note">Simple multiplication, before tuition. Not an estimate for any country.</p>
+        </div>
+        <ul class="cost-chips" aria-label="Cost categories in the planner">{% for f in cost_fields %}<li>{{ f.label }}</li>{% endfor %}</ul>
+      </article>
+
+      <article class="feature feature-finder">
+        <span class="feature-icon" aria-hidden="true">{{ icon('compass', 22) }}</span>
+        <h3 class="feature-title"><a class="stretched" href="{{ url_for('finder.index') }}">Study Abroad Finder</a></h3>
+        <p class="feature-text">Tell it your degree, field, budget and preferred countries. It lists the options that match and says why.</p>
+      </article>
+
+      {% set cards = [
+        ('file-check', 'Requirement checker', "See your grades and test scores next to each program's listed requirements.", 'student.requirements'),
+        ('columns', 'Side-by-side compare', 'Put up to four programs or universities in one table.', 'student.compare'),
+        ('calendar', 'Deadline Center', 'The dates you are working towards, with reminders inside ' ~ app_name ~ '.', 'student.deadlines'),
+        ('stamp', 'Visa Center', 'Requirements, documents, finances and interview practice.', 'student.visa'),
+        ('luggage', 'Arrival and student life', 'Accommodation, checklists and your first 30 days.', 'student.arrival'),
+      ] if student_tools else [
+        ('university', 'University directory', 'Browse by country, city and study area.', 'universities.index'),
+        ('book', 'Program search', 'Filter by degree, field, language and intake.', 'programs.index'),
+        ('columns', 'Country cost comparison', 'The same budget in up to four countries.', 'main.cost_compare'),
+        ('award', 'Scholarship directory', 'Government, university and EU funding.', 'scholarships.index'),
+        ('newspaper', 'Guides', 'Practical articles for each stage.', 'main.guides'),
+      ] %}
+      {% for ic, title, text, endpoint in cards %}
+      <article class="feature">
+        <span class="feature-icon" aria-hidden="true">{{ icon(ic, 22) }}</span>
+        <h3 class="feature-title"><a class="stretched" href="{{ url_for(endpoint) }}">{{ title }}</a></h3>
+        <p class="feature-text">{{ text }}</p>
+        {% if not current_user.is_authenticated %}<span class="feature-note">Free account</span>{% endif %}
+      </article>
+      {% endfor %}
+
+      <article class="feature feature-roadmap">
+        <div>
+          <span class="feature-icon" aria-hidden="true">{{ icon('route', 22) }}</span>
+          <h3 class="feature-title"><a href="{{ plan_url }}">Your roadmap in 12 steps</a></h3>
+          <p class="feature-text">Tick off each step as you go. Hints appear when your saved data suggests a step is done, but nothing is ticked for you.</p>
+        </div>
+        <ol class="roadmap-chips">{% for step in roadmap %}<li><span class="roadmap-chip-num" aria-hidden="true">{{ loop.index }}</span>{{ step.title }}</li>{% endfor %}</ol>
+      </article>
+    </div>
+  </div>
+</section>
+
+{# ============================== Experts ============================== #}
+<section class="home-section band-white" aria-labelledby="expert-title">
+  <div class="container expert-split">
+    <div>
+      <h2 id="expert-title" class="section-title">Talk it through with an expert</h2>
+      <p class="section-lead">Research independently, then connect with an expert when you need help: shortlist reviews, CV and statement feedback, and deadline planning.</p>
+      <p class="text-muted text-sm">Experts give guidance. Admission and visa decisions are made by universities and authorities.</p>
+      <a class="btn btn-primary" href="{{ url_for('main.experts') }}">Meet our experts</a>
+    </div>
+    {% if experts %}
+    <ul class="expert-stack">
+      {% for e in experts %}{% set p = e.expert_profile %}
+        <li class="card expert-mini">
+          <span class="avatar avatar-lg" aria-hidden="true">{{ e.initials }}</span>
+          <span class="expert-mini-text">
+            <strong>{{ e.full_name }}</strong>
+            {% if p.title %}<span class="text-muted text-sm">{{ p.title }}</span>{% endif %}
+            {% if p.country_list %}<span class="text-sm">{{ icon('globe', 13) }} {{ p.country_list|join(' · ') }}</span>{% endif %}
+            {% if p.languages %}<span class="text-sm">{{ icon('language', 13) }} {{ p.languages }}</span>{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</section>
+
+{# ============================== Guides ============================== #}
+{% if guides %}
+<section class="home-section" aria-labelledby="guides-title">
+  <div class="container">
+    <div class="home-section-head with-action">
+      <div>
+        <h2 id="guides-title" class="section-title">Guides for every stage</h2>
+        <p class="section-lead">Plain-language articles on choosing a country, documents, scholarships, visas and student life.</p>
+      </div>
+      <a class="link-more" href="{{ url_for('main.guides') }}">Explore guides {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div class="results-grid">
+      {% for a in guides %}
+        <article class="entity-card article-card">
+          <span class="entity-kicker">{{ a.category }}</span>
+          <h3 class="entity-title"><a class="stretched" href="{{ url_for('main.guide', slug=a.slug) }}">{{ a.title }}</a></h3>
+          {% if a.summary %}<p class="entity-text clamp-3">{{ a.summary }}</p>{% endif %}
+          <span class="entity-meta">
+            {% if a.reading_minutes %}<span>{{ icon('clock', 15) }} {{ a.reading_minutes }} min read</span>{% endif %}
+            {% if a.published_at %}<span>{{ a.published_at|date }}</span>{% endif %}
+          </span>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ============================== FAQ ============================== #}
+{% if faqs %}
+<section class="home-section band-white" aria-labelledby="faq-title">
+  <div class="container faq-split">
+    <div>
+      <h2 id="faq-title" class="section-title">Common questions</h2>
+      <p class="section-lead">Quick answers about {{ app_name }} and the application process.</p>
+      <a class="link-more" href="{{ url_for('main.faqs') }}">All FAQs {{ icon('arrow-right', 16) }}</a>
+    </div>
+    <div class="accordion">
+      {% for item in faqs %}
+        <details class="accordion-item">
+          <summary>{{ item.question }}<span class="accordion-icon" aria-hidden="true">{{ icon('chevron-down', 18) }}</span></summary>
+          <div class="accordion-body">{{ item.answer|nl2br }}</div>
+        </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ============================== Final CTA ============================== #}
+<section class="home-cta" aria-labelledby="cta-title">
+  <svg class="cta-route" viewBox="0 0 1200 360" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true" focusable="false">
+    <path d="M-20 300C220 60 420 60 640 190S1040 320 1230 40"/><circle cx="640" cy="190" r="6"/>
+  </svg>
+  <div class="container home-cta-inner">
+    <h2 id="cta-title" class="cta-title">Pick a place. We will help you plan the way there.</h2>
+    <p>Explore your options, build your plan and keep everything organised from the first search to your first week on campus.</p>
+    <div class="cta-actions">
+      {% if current_user.is_authenticated %}<a class="btn btn-accent btn-lg" href="{{ dashboard_url }}">Go to my dashboard</a>
+      {% else %}<a class="btn btn-accent btn-lg" href="{{ url_for('auth.register') }}">Create your free account</a>{% endif %}
+      <a class="btn btn-outline-light btn-lg" href="{{ url_for('programs.index') }}">Explore programs</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

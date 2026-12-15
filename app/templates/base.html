@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <script nonce="{{ csp_nonce() }}">(function(d){d.classList.add("js");try{if(localStorage.getItem("globify-theme")==="dark")d.setAttribute("data-theme","dark");}catch(e){}})(document.documentElement);</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="description" content="{% block meta_description %}{{ app_name }} helps students explore destinations, universities, programs and scholarships and keep applications organized.{% endblock %}">
+  <title>{% block title %}{% endblock %}{% if self.title() %} | {% endif %}{{ app_name }}</title>
+  <meta name="theme-color" content="#0b1f44">
+  <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin-wght-normal.woff2', v=None) }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ url_for('static', filename='fonts/plus-jakarta-sans-latin-wght-normal.woff2', v=None) }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/catalog.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/expert.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/responsive.css') }}">
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  {% if current_user.is_authenticated and current_user.is_student %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student_ui.css') }}">{% endif %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  {% if site_settings and site_settings.announcement %}
+    <div class="site-banner site-banner-{{ site_settings.announcement_tone }}" role="region" aria-label="Announcement">
+      {{ icon('alert' if site_settings.announcement_tone == 'warning' else 'info', 16) }}<p>{{ site_settings.announcement }}</p>
+    </div>
+  {% endif %}
+  {% block layout %}{% endblock %}
+  {% include "partials/_toasts.html" %}
+  {% include "partials/_confirm_modal.html" %}
+  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/forms.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/public.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/search.js') }}" defer></script>
+  {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='js/notifications.js') }}" defer></script>{% endif %}
+  {% if current_user.is_authenticated and current_user.is_student %}<script src="{{ url_for('static', filename='js/student_ui.js') }}" defer></script>{% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,49 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+{% import "macros/student_ui.html" as su with context %}
+
+{% block title %}Arrival and student life{% endblock %}
+{% block page_title %}Arrival and student life{% endblock %}
+{% block page_subtitle %}{{ plan.place }}{% if plan.university %} · {{ plan.university.name }}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.arrival', new=1) }}">{{ icon('plus', 16) }} Another destination</a><a class="btn btn-primary" href="{{ url_for('student.arrival_plan', plan_id=plan.id) }}">{{ icon('edit', 16) }} Edit plan</a>{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+{{ a.plan_switch(plans, plan) }}
+<section class="dashboard-card ar-hero" aria-labelledby="dest-title">
+  <div class="ar-hero-main"><h2 class="card-title" id="dest-title">{{ plan.place }}</h2>
+    <p class="ar-count">{% if days is none %}Add your arrival date to get dates for your tasks.{% elif days > 1 %}<strong>{{ days }}</strong> days until you arrive{% elif days == 1 %}You arrive <strong>tomorrow</strong>{% elif days == 0 %}You arrive <strong>today</strong>{% else %}Day <strong>{{ 1 - days }}</strong> since your arrival{% endif %}</p>
+    {{ progress_bar(overall.percent, 'All arrival tasks') }}<p class="text-sm text-muted">{{ overall.done }} of {{ overall.total }} tasks done ({{ overall.percent }}%)</p></div>
+  <dl class="visa-facts">
+    <div><dt>University</dt><dd>{% if plan.university %}<a href="{{ url_for('universities.detail', university_id=plan.university.id) }}">{{ plan.university.name }}</a>{% else %}<a href="{{ url_for('student.arrival_plan', plan_id=plan.id) }}">Choose one</a>{% endif %}</dd></div>
+    <div><dt>Expected arrival</dt><dd>{% if plan.expected_on %}{{ plan.expected_on|date }}{% if plan.expected_at %}, {{ plan.expected_at.strftime('%H:%M') }} local time{% endif %}{% if plan.last_flight %}<span class="text-muted text-sm">From your last flight</span>{% endif %}{% else %}<a href="{{ url_for('student.arrival_plan', plan_id=plan.id) }}">Add a date</a>{% endif %}</dd></div>
+    <div><dt>Arrival airport</dt><dd>{{ plan.airport.label if plan.airport else 'Not chosen yet' }}</dd></div>
+    <div><dt>Accommodation</dt><dd><a href="{{ url_for('student.arrival_accommodation', plan_id=plan.id) }}">{{ accommodation[1] }}</a></dd></div>
+    <div><dt>Flights</dt><dd><a href="{{ url_for('student.arrival_travel', plan_id=plan.id) }}">{{ plan.flights|length ~ ' saved' if plan.flights else 'None saved' }}</a></dd></div>
+    <div><dt>Visa</dt><dd><a href="{{ url_for('student.visa', case=case.id if case else none) }}">{{ case.status_label if case else 'Not tracked' }}</a></dd></div>
+  </dl>
+  {% for text in warnings %}<p class="visa-warning" role="note">{{ icon('alert', 15) }} <span>{{ text }}</span></p>{% endfor %}
+</section>
+{{ su.prep_path(path, 'From visa to arrival in ' ~ plan.country.name_in_sentence, ('travel', 'stay', 'tasks', 'settle')) }}
+<div class="ar-lists">{% for key, label, p in lists %}<a class="dashboard-card ar-list" href="{{ url_for('student.arrival_checklist', plan_id=plan.id, show=key) }}"><h2 class="card-title">{{ label }}</h2>{{ progress_bar(p.percent, label) }}<span class="text-sm text-muted">{% if p.total %}{{ p.done }} of {{ p.total }} done{% else %}No tasks yet{% endif %}</span></a>{% endfor %}</div>
+<div class="dashboard-grid visa-grid">
+  <section class="dashboard-card span-2" aria-labelledby="next-title"><div class="card-head"><h2 class="card-title" id="next-title">{{ icon('check-square', 17) }} Upcoming tasks</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.arrival_checklist', plan_id=plan.id) }}">All checklists {{ icon('arrow-right', 14) }}</a></div>
+    {% if upcoming %}<ul class="ar-tasks ar-compact">{% for e in upcoming %}<li class="ar-task"><form method="post" action="{{ url_for('student.arrival_task_status', plan_id=plan.id, key=e.key) }}">{{ a.csrf() }}<input type="hidden" name="action" value="done"><input type="hidden" name="next" value="{{ url_for('student.arrival', plan=plan.id) }}"><button class="ar-tick" type="submit" aria-pressed="false" aria-label="Mark as done: {{ e.title }}">{{ icon('check', 14) }}</button></form>
+      <div class="ar-task-main"><a class="ar-task-title" href="{{ url_for('student.arrival_checklist', plan_id=plan.id, show=e.checklist, _anchor=e.key) }}">{{ e.title }}</a><p class="ar-task-meta">{% if e.due %}<span{% if e.is_late and e.own_date %} class="text-danger"{% endif %}>{{ ('Overdue since' if e.is_late else 'Your date:') if e.own_date else 'Suggested:' }} {{ e.due|date }}</span>{% endif %}{% if e.hint %}<span>{{ e.hint }}</span>{% endif %}</p></div></li>{% endfor %}</ul>
+    {% elif overall.total %}<p class="card-text">Everything on your lists is done.</p>{% else %}{{ empty_state('No tasks yet.', 'Add your own tasks to your checklists.', 'check-square') }}{% endif %}</section>
+  <section class="dashboard-card" aria-labelledby="contacts-title"><div class="card-head"><h2 class="card-title" id="contacts-title">{{ icon('alert', 17) }} Important contacts</h2></div>
+    {% set ns = namespace(shown=0) %}<ul class="ar-short">{% for label, records in numbers %}{% for r in records if r.phone and r.is_verified and not r.is_outdated and ns.shown < 4 %}{% set ns.shown = ns.shown + 1 %}<li><span>{{ r.title }}</span><a href="tel:{{ r.phone|replace(' ', '') }}">{{ r.phone }}</a></li>{% endfor %}{% endfor %}
+      {% for c in plan.contacts[:4] %}<li><span>{{ c.name }}</span>{% if c.phone %}<a href="tel:{{ c.phone|replace(' ', '') }}">{{ c.phone }}</a>{% else %}<span class="text-muted">{{ c.kind_label }}</span>{% endif %}</li>{% endfor %}</ul>
+    {% if not ns.shown %}<p class="card-text">No verified emergency number for {{ plan.country.name_in_sentence }} yet. The official sources are in the emergency center.</p>{% endif %}
+    <a class="visa-more" href="{{ url_for('student.arrival_emergency', plan=plan.id) }}">Emergency center and contacts</a></section>
+  <section class="dashboard-card span-2" aria-labelledby="days-title"><div class="card-head"><h2 class="card-title" id="days-title">{{ icon('calendar', 17) }} First 30 days</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('student.arrival_planner', plan_id=plan.id) }}">Open planner {{ icon('arrow-right', 14) }}</a></div>
+    <ol class="ar-phases">{% for key, label, rows, p in planner if key in ('day1', 'week1', 'week2', 'weeks34') %}<li class="{{ 'is-done' if p.total and p.done == p.total }}"><strong>{{ label }}</strong><span class="text-sm text-muted">{{ p.done ~ ' of ' ~ p.total ~ ' done' if p.total else 'Nothing planned' }}</span></li>{% endfor %}</ol></section>
+  {{ a.budget(money, plan) }}
+</div>
+<section class="dashboard-card" aria-labelledby="guide-title"><h2 class="card-title" id="guide-title">Living in {{ plan.city or plan.country.name_in_sentence }}</h2>
+  <ul class="ar-topics">{% for key in plain_topics %}<li><a href="{{ url_for('student.arrival_guide', plan_id=plan.id, key=key) }}">{{ icon(topics[key][1], 17) }} {{ topics[key][0] }}</a></li>{% endfor %}</ul></section>
+{% endblock %}

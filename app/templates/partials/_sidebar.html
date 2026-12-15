@@ -1,0 +1,27 @@
+<aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
+  <div class="sidebar-header">
+    <a class="brand" href="{{ dashboard_url }}">{% include "partials/_brand_mark.html" %}<span class="brand-text">{{ app_name }}</span></a>
+    <button class="icon-btn sidebar-close" type="button" data-sidebar-close aria-label="Close navigation">{{ icon('x') }}</button>
+  </div>
+  <nav class="sidebar-nav">
+    {% for title, items in sidebar_sections %}
+      <div class="sidebar-section" data-nav-group="{{ title|lower|replace(' ', '-') }}">
+        <p class="sidebar-section-title" id="nav-group-{{ loop.index }}">{{ title }}</p>
+        <ul id="nav-list-{{ loop.index }}" aria-labelledby="nav-group-{{ loop.index }}">
+          {% for item in items %}
+            {% set active = item.is_active(request.endpoint) %}
+            <li>
+              <a class="sidebar-link{% if active %} is-active{% endif %}" href="{{ url_for(item.endpoint) }}" {% if active %}aria-current="page"{% endif %} title="{{ item.label }}">
+                {{ icon(item.icon) }}<span class="sidebar-label">{{ item.label }}</span>
+                {% if item.endpoint.endswith('notifications') and unread_notifications %}<span class="sidebar-count">{{ unread_notifications }}<span class="visually-hidden"> unread</span></span>{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endfor %}
+  </nav>
+  <div class="sidebar-footer">
+    <span class="role-pill role-{{ current_user.role }}">{{ current_user.role_label }} workspace</span>
+  </div>
+</aside>

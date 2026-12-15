@@ -1,0 +1,54 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, badge %}
+{% from "macros/admin.html" import filter_bar, select_filter with context %}
+{% block title %}Experts{% endblock %}
+{% block page_title %}Experts{% endblock %}
+{% block page_subtitle %}{{ total }} expert account{{ '' if total == 1 else 's' }}: profiles, assigned students and the work waiting on each of them.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for('admin.user_new') }}">{{ icon('plus', 16) }} New expert</a>{% endblock %}
+{% block content %}
+{% if unassigned %}
+  <div class="alert alert-warning" role="status">{{ icon('alert') }}<div><strong>{{ unassigned }} active student{{ '' if unassigned == 1 else 's' }} without an expert.</strong>
+    <p><a href="{{ url_for('admin.students', expert='none', state='active') }}">Assign them</a> from Student management.</p></div></div>
+{% endif %}
+{% call filter_bar('admin.experts', q, 'Name, specialization, country or language') %}
+  {{ select_filter('availability', 'Availability', [('open', 'Accepting requests'), ('paused', 'Requests paused')], availability, 'Any availability') }}
+  {{ select_filter('state', 'Account', [('active', 'Active'), ('inactive', 'Deactivated')], state, 'Any account status') }}
+{% endcall %}
+{% if rows %}
+<div class="expert-grid">
+  {% for w in rows %}{% set e = w.expert %}{% set p = e.expert_profile %}
+    <article class="expert-card{% if not e.is_active_account %} is-inactive{% endif %}" aria-labelledby="ex-{{ e.id }}">
+      <header class="expert-card-head">
+        <span class="avatar avatar-lg" aria-hidden="true">{{ e.initials }}</span>
+        <div class="expert-card-id">
+          <h2 class="expert-card-name" id="ex-{{ e.id }}"><a href="{{ url_for('admin.expert_edit', user_id=e.id) }}">{{ e.full_name }}</a></h2>
+          <p class="expert-card-title">{{ p.title if p and p.title else 'No title yet' }}{% if p and p.years_experience %} · {{ p.years_experience }} yr{{ '' if p.years_experience == 1 else 's' }}{% endif %}</p>
+          <div class="cell-badges">
+            {{ badge('Active', 'success') if e.is_active_account else badge('Deactivated', 'danger') }}
+            {{ badge('Accepting requests', 'info') if p and p.is_available else badge('Requests paused', 'neutral') }}
+          </div>
+        </div>
+      </header>
+      {% if p and p.specializations %}<ul class="tag-row" aria-label="Specializations">{% for s in p.specializations.split(',') if s.strip() %}<li class="tag">{{ s.strip() }}</li>{% endfor %}</ul>
+      {% else %}<p class="text-sm text-muted">No specializations listed.</p>{% endif %}
+      <dl class="expert-facts">
+        <div><dt>Countries</dt><dd>{{ p.country_list|join(', ') if p and p.country_list else '—' }}</dd></div>
+        <div><dt>Languages</dt><dd>{{ p.languages if p and p.languages else '—' }}</dd></div>
+      </dl>
+      <ul class="expert-metrics">
+        <li><a href="{{ url_for('admin.students', expert=e.id) }}"><strong>{{ w.students }}</strong><span>students</span></a></li>
+        <li><strong>{{ w.open_applications }}</strong><span>open applications</span></li>
+        <li class="{{ 'is-warning' if w.pending_documents }}"><strong>{{ w.pending_documents }}</strong><span>to review</span></li>
+        <li><strong>{{ w.upcoming }}</strong><span>appointments</span></li>
+      </ul>
+      <footer class="expert-card-foot">
+        <span class="text-sm text-muted">{{ w.open_tasks }} open task{{ '' if w.open_tasks == 1 else 's' }}{% if w.requests %} · {{ w.requests }} request{{ '' if w.requests == 1 else 's' }} waiting{% endif %}</span>
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('admin.expert_edit', user_id=e.id) }}">Manage {{ icon('arrow-right', 14) }}</a>
+      </footer>
+    </article>
+  {% endfor %}
+</div>
+{% else %}
+  <section class="dashboard-card">{{ empty_state('No experts match these filters.' if request.args else 'No experts yet.', None, 'user', 'Create an expert account', url_for('admin.user_new')) }}</section>
+{% endif %}
+{% endblock %}

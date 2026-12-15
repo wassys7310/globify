@@ -1,0 +1,90 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import badge, empty_state, stat_card %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}Tasks{% endblock %}
+{% block page_title %}Tasks{% endblock %}
+{% block page_subtitle %}Your to-do list, plus tasks your expert sets for you.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.deadlines') }}">{{ icon('clock', 16) }} Deadline Center</a><a class="btn btn-primary" href="#new-task">{{ icon('plus', 16) }} Add task</a>{% endblock %}
+{% block content %}
+<div class="stat-grid stat-grid-3">
+  {{ stat_card('To do', summary.open, 'check-square') }}
+  {{ stat_card('Overdue', summary.overdue, 'alert', None, None, 'warning' if summary.overdue else 'default') }}
+  {{ stat_card('Done', summary.done, 'check') }}
+</div>
+
+<nav class="tabs" aria-label="Filter tasks">
+  {% for key, label in filters.items() %}
+    <a class="tab{% if key == show %} is-active{% endif %}" href="{{ url_for('student.tasks', show=key) }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<section class="dashboard-card" aria-label="Task list">
+  {% if items %}
+    <ul class="task-list">
+      {% for t in items %}
+        <li class="task-row{% if t.is_done %} is-done{% endif %}{% if t.is_overdue %} is-overdue{% endif %}" id="task-{{ t.id }}" data-task-row>
+          <form method="post" action="{{ url_for('student.task_status', task_id=t.id) }}" class="task-check" data-task-toggle>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ 'todo' if t.is_done else 'done' }}">
+            <input type="hidden" name="next" value="{{ request.full_path }}">
+            <button class="check-btn" type="submit" aria-pressed="{{ 'true' if t.is_done else 'false' }}"
+                    aria-label="{{ 'Mark as not done' if t.is_done else 'Mark as done' }}: {{ t.title }}">{{ icon('check', 14) }}</button>
+          </form>
+          <div class="task-main">
+            <span class="task-title">{{ t.title }}</span>
+            {% if t.description %}<p class="task-desc">{{ t.description }}</p>{% endif %}
+            <span class="task-meta">
+              {% if t.due_date %}
+                <span class="{{ 'text-danger' if t.is_overdue else '' }}">{{ icon('calendar', 13) }} {% if t.is_overdue %}Overdue · {% endif %}Due {{ t.due_date|date }}</span>
+              {% endif %}
+              {% if t.anchor_date %}<span>{{ icon('sparkle', 13) }} Recommended date, not an official one</span>{% endif %}
+              {% if t.application %}<a href="{{ url_for('student.application_detail', application_id=t.application.id) }}">{{ icon('clipboard', 13) }} {{ t.application.program.name }}</a>{% endif %}
+              {% if t.created_by_id and t.created_by_id != current_user.id %}<span>{{ icon('user', 13) }} From {{ t.created_by.full_name }}</span>{% endif %}
+              {% if t.is_done and t.completed_at %}<span>Completed {{ t.completed_at|time_ago }}</span>{% endif %}
+            </span>
+          </div>
+          <div class="task-side">
+            {{ badge(t.priority_label, t.priority_tone) }}
+            {% if t.status == 'in_progress' %}{{ badge('In progress', 'info') }}{% endif %}
+            {% if not t.is_done and t.status != 'in_progress' %}
+              <form method="post" action="{{ url_for('student.task_status', task_id=t.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="status" value="in_progress"><input type="hidden" name="next" value="{{ request.full_path }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Start</button>
+              </form>
+            {% endif %}
+            {% if t.created_by_id == current_user.id %}
+              <a class="icon-btn" href="{{ url_for('student.task_edit', task_id=t.id) }}" aria-label="Edit {{ t.title }}" title="Edit">{{ icon('edit', 16) }}</a>
+              <form method="post" action="{{ url_for('student.task_delete', task_id=t.id) }}" data-confirm="Delete the task '{{ t.title }}'?" data-confirm-title="Delete task?" data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="icon-btn" type="submit" aria-label="Delete {{ t.title }}" title="Delete">{{ icon('trash', 16) }}</button>
+              </form>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% elif show == 'open' %}
+    {{ empty_state('Nothing to do right now', 'Add a task below or check the Done tab.', 'check-square') }}
+  {% else %}
+    {{ empty_state('No tasks here', None, 'check-square') }}
+  {% endif %}
+</section>
+
+<section class="dashboard-card" id="new-task" aria-labelledby="new-task-title">
+  <h2 class="card-title" id="new-task-title">Add a task</h2>
+  <form class="form" method="post" action="{{ url_for('student.tasks') }}" data-validate novalidate>
+    {{ form.hidden_tag() }}
+    {{ render_field(form.title, placeholder="e.g. Ask Prof. Rossi for a recommendation letter") }}
+    <div class="form-row form-row-3">
+      {{ render_field(form.due_date, type="date") }}
+      {{ render_field(form.priority) }}
+      {% if form.application_id.choices|length > 1 %}{{ render_field(form.application_id) }}{% endif %}
+    </div>
+    {{ render_textarea(form.description, None, 3) }}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Add task</button></div>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/student.js') }}" defer></script>{% endblock %}

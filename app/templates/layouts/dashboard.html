@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% block body_class %}app{% endblock %}
+{% block layout %}
+<div class="app-shell ws-{{ current_user.role }}">
+  {% include "partials/_sidebar.html" %}
+  <div class="sidebar-backdrop" data-sidebar-close hidden></div>
+  <div class="app-main">
+    {% include "partials/_topbar.html" %}
+    <main id="main" class="app-content" tabindex="-1">
+      {% block breadcrumb %}{% endblock %}
+      {% block page_header %}<header class="page-header">
+        <div>
+          <h1 class="page-title">{% block page_title %}{% endblock %}</h1>
+          {% if self.page_subtitle() %}<p class="page-subtitle">{% block page_subtitle %}{% endblock %}</p>{% endif %}
+        </div>
+        <div class="page-actions">{% block page_actions %}{% endblock %}</div>
+      </header>{% endblock %}
+      {% block content %}{% endblock %}
+      <footer class="app-footer">{% include "partials/_credit.html" %}</footer>
+    </main>
+  </div>
+</div>
+{% endblock %}

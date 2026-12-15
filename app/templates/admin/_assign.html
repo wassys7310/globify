@@ -1,0 +1,12 @@
+{# Expert assignment select for one student. Expects: student, experts, next_url #}
+<form class="assign-form" method="post" action="{{ url_for('admin.assign_expert', student_id=student.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ next_url }}">
+  <label class="visually-hidden" for="assign-{{ student.id }}">Expert for {{ student.full_name }}</label>
+  {% set current = student.student_profile.assigned_expert_id if student.student_profile else none %}
+  <select class="input select input-sm" id="assign-{{ student.id }}" name="expert_id">
+    <option value="0" {% if not current %}selected{% endif %}>No expert</option>
+    {% for e in experts %}<option value="{{ e.id }}" {% if e.id == current %}selected{% endif %}>{{ e.full_name }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+</form>

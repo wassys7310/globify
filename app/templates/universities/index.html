@@ -1,0 +1,52 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import discovery_header, university_card, filter_select, filter_group, filter_panel, filter_chips, results_toolbar, tuition_filter with context %}
+{% from "macros/ui.html" import pagination, empty_state %}
+{% block title %}Universities{% endblock %}
+{% block meta_description %}Browse universities by country, city, degree level and study area, with the official source linked on every record.{% endblock %}
+{% block content %}
+<div data-live-root>
+{{ discovery_header("Find your university", "Search by name, city or subject, then narrow the list. Every record links to its official source, and anything not checked yet says so.", "Universities",
+                    filters.q, "Name, city or subject", "Search universities by name, city or subject",
+                    [('university', totals.universities, 'universities'), ('globe', totals.countries, 'countries'), ('book', totals.programs, 'programs')]) }}
+
+<section class="disco-body">
+  <div class="container catalog-layout">
+    {% call filter_panel('universities.index', active_filters, view) %}
+      {% call filter_group('place', 'Location', [filters.country, filters.city], open=True) %}
+        {{ filter_select('country', 'Country', options.countries, filters.country, 'All countries', clears='city') }}
+        {{ filter_select('city', 'City', options.cities|as_choices, filters.city, 'All cities') }}
+      {% endcall %}
+      {% call filter_group('study', 'Study', [filters.level, filters.area], open=True) %}
+        {{ filter_select('level', 'Degree level', options.levels|as_choices, filters.level, 'All levels') }}
+        {{ filter_select('area', 'Study area', options.areas|as_choices, filters.area, 'All study areas') }}
+      {% endcall %}
+      {% call filter_group('cost', 'Tuition', [filters.min_tuition, filters.max_tuition]) %}
+        {{ tuition_filter(filters, options.has_verified_tuition, 'universities') }}
+      {% endcall %}
+      {% call filter_group('type', 'University type', [filters.type]) %}
+        {% if options.types %}{{ filter_select('type', 'Institution type', options.types|as_choices, filters.type, 'Any type') }}
+        {% else %}<p class="filters-note">{{ icon('info', 14) }} <span>No institution types have been recorded yet. This filter appears once they are.</span></p>{% endif %}
+      {% endcall %}
+    {% endcall %}
+
+    <div class="results" data-live-results>
+      <h2 class="visually-hidden">Universities</h2>
+      <div class="results-swap" data-live="results">
+        {{ results_toolbar(page, 'universities.index', view, options.sorts, filters.sort, 'universities', active_filters) }}
+        {{ filter_chips(chips, url_for('universities.index')) }}
+        {% if page.items %}
+          <div class="results-{{ view }}">
+            {% for u in page.items %}{{ university_card(u, view, facts=facts.get(u.id)) }}{% endfor %}
+          </div>
+          {{ pagination(page, 'universities.index') }}
+        {% else %}
+          <div class="card">{{ empty_state('No universities match these filters', 'Try removing a filter or searching for a different city or subject.', 'search', 'Clear filters', url_for('universities.index')) }}</div>
+        {% endif %}
+      </div>
+      <p class="catalog-disclaimer">{{ icon('info', 16) }} Listings are for guidance. Confirm programs, fees and deadlines on each university's official website. Globify does not show rankings.</p>
+    </div>
+  </div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

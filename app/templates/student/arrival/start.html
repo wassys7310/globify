@@ -1,0 +1,24 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}Arrival and student life{% endblock %}
+{% block page_title %}Arrival and student life{% endblock %}
+{% block page_subtitle %}Plan your journey, your first 30 days and everyday life at your destination.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('student.arrival_emergency') }}">{{ icon('alert', 16) }} Emergency information</a>{% endblock %}
+{% block content %}
+{{ a.plan_switch(plans, none) if plans|length > 1 }}
+{% if plans|length == 1 %}<p class="card-text"><a href="{{ url_for('student.arrival', plan=plans[0].id) }}">Back to your plan for {{ plans[0].country.name_in_sentence }}</a></p>{% endif %}
+{% if suggestions %}<section class="dashboard-card" aria-labelledby="sug-title"><h2 class="card-title" id="sug-title">Start from what you already planned</h2>
+  <ul class="ar-rows">{% for country, university, why in suggestions %}<li><div><strong>{{ university.name if university else country.name }}</strong>{% if university %}<span class="text-muted text-sm"> {{ university.city }}, {{ country.name }}</span>{% endif %}<p class="text-sm text-muted">{{ why }}</p></div>
+    <form method="post" action="{{ url_for('student.arrival_plan_new') }}">{{ a.csrf() }}<input type="hidden" name="country" value="{{ country.id }}">{% if university %}<input type="hidden" name="university" value="{{ university.id }}">{% endif %}<button class="btn btn-primary btn-sm" type="submit">Plan this arrival<span class="visually-hidden">: {{ university.name if university else country.name }}</span></button></form></li>{% endfor %}</ul></section>{% endif %}
+<section class="dashboard-card" aria-labelledby="start-title"><h2 class="card-title" id="start-title">{{ 'Choose another destination' if suggestions or plans else 'Where are you going?' }}</h2>
+  <p class="card-text">You add your university, city, airport and flights in the next steps.</p>
+  <form class="form" method="post" action="{{ url_for('student.arrival_plan_new') }}">{{ form.hidden_tag() }}<div class="visa-filter-grid">{{ render_field(form.country) }}{{ render_field(form.arrival_date, type='date', help='Leave it empty if you do not know it yet.') }}</div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Create my arrival plan</button></div></form></section>
+{% if not plans and not suggestions %}<section class="dashboard-card">{{ empty_state('No arrival plan yet.', 'Your checklists, flights, accommodation options and first 30 days appear here once you choose a destination.', 'compass') }}</section>{% endif %}
+{% endblock %}

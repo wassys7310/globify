@@ -1,0 +1,337 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import card_actions, source_flag, scholarship_card, country_card, uni_logo with context %}
+{% from "macros/ui.html" import badge, pagination %}
+{% block title %}Your study abroad options{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/finder.css') }}">{% endblock %}
+
+{% set check_icon = {'met': 'check', 'unknown': 'help', 'not_met': 'x'} %}
+{% set check_word = {'met': 'Confirmed', 'unknown': 'Not listed', 'not_met': 'Does not match'} %}
+{% set level_names = {'Bachelor': "Bachelor's", 'Master': "Master's", 'PhD': 'PhD'} %}
+
+{% macro program_result(m) %}{% set p = m.program %}
+  <article class="finder-card" aria-labelledby="prog-{{ p.id }}">
+    <div class="finder-card-head">
+      <div>
+        <span class="entity-kicker">{{ p.degree_level }} · {{ p.field }}</span>
+        <h3 class="finder-card-title" id="prog-{{ p.id }}"><a href="{{ url_for('programs.detail', program_id=p.id) }}">{{ p.name }}</a></h3>
+        <p class="entity-sub">{{ icon('university', 14) }} {{ p.university.name }} · {{ p.university.city }}, {{ p.university.country.name }}</p>
+      </div>
+      <div class="finder-card-label">
+        {{ badge(labels[m.label], tones[m.label]) }}
+        <span class="finder-card-summary">{{ m.summary }}</span>
+      </div>
+    </div>
+    <dl class="finder-facts">
+      <div><dt>Duration</dt><dd>{{ p.duration_label or 'Not specified' }}</dd></div>
+      <div><dt>Language</dt><dd>{{ p.language or 'Not specified' }}</dd></div>
+      <div><dt>Intake</dt><dd>{{ p.intake or 'Not specified' }}</dd></div>
+      <div><dt>Tuition</dt><dd>{% if p.is_verified and p.annual_tuition_eur is not none %}€{{ '{:,}'.format(p.annual_tuition_eur) }} per year{% else %}Not specified{% endif %}</dd></div>
+      <div><dt>Deadline</dt><dd>{{ 'See official page' if p.is_verified and p.deadline_info else 'Deadline not specified' }}</dd></div>
+    </dl>
+    {% if m.checks %}
+      <ul class="finder-checks" aria-label="How this program compares with your choices">
+        {% for ch in m.checks %}
+          <li class="is-{{ ch.status }}">{{ icon(check_icon[ch.status], 14) }}<span><strong>{{ ch.label }}:</strong> {{ check_word[ch.status] }}{% if ch.detail %} <span class="text-muted">({{ ch.detail }})</span>{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% set rd = requirement_data.get(p.id) %}
+    {% set kinds = rd.checks|map(attribute='requirement.kind')|list if rd else [] %}
+    <ul class="finder-checks finder-notes" aria-label="Information to check on the official page">
+      {% if not (p.is_verified and p.annual_tuition_eur is not none) and c.max_tuition is none %}<li class="is-unknown">{{ icon('alert', 14) }}<span>Tuition information unavailable</span></li>{% endif %}
+      {% if 'english' in kinds %}<li class="is-unknown">{{ icon('info', 14) }}<span>English requirement listed</span></li>
+      {% else %}<li class="is-unknown">{{ icon('alert', 14) }}<span>English requirement not specified</span></li>{% endif %}
+      {% if 'gpa' in kinds or 'qualification' in kinds %}<li class="is-unknown">{{ icon('info', 14) }}<span>Academic requirements listed</span></li>
+      {% else %}<li class="is-unknown">{{ icon('alert', 14) }}<span>Academic requirements: review official requirements</span></li>{% endif %}
+    </ul>
+    {% if rd %}
+      <p class="finder-req-status">{{ badge(rd.status.label, rd.status.tone) }}
+        {% if rd.status.total %}<span class="text-muted text-sm">{{ rd.status.total }} listed · {{ rd.status.verified }} verified</span>{% endif %}
+        <a class="text-sm" href="{{ url_for('programs.detail', program_id=p.id, _anchor='requirements-title') }}">Detailed requirements<span class="visually-hidden"> for {{ p.name }} at {{ p.university.name }}</span></a></p>
+    {% endif %}
+    <details class="req-box">
+      <summary>{{ icon('clipboard', 14) }} Listed requirements and your information</summary>
+      <p class="req-note">Based on the information currently available. This is not an admission decision; check the official requirements before applying.</p>
+      <div class="table-wrap">
+        <table class="table req-table">
+          <caption class="visually-hidden">Requirements for {{ p.name }} compared with your information</caption>
+          <thead><tr><th scope="col">Requirement</th><th scope="col">Program lists</th><th scope="col">Your information</th><th scope="col">Status</th></tr></thead>
+          <tbody>
+            {% if rd and rd.checks %}
+              {% for ch in rd.checks %}{% set r = ch.requirement %}
+                <tr><th scope="row">{{ r.kind_label }}{% if r.optional %} (optional){% endif %}</th>
+                  <td>{{ r.listed }}{% if r.verification_state != 'verified' %}<br><span class="text-muted text-sm">{{ 'Unverified' if r.verification_state == 'unverified' else 'Demo data' }}: confirm on the official page</span>{% endif %}</td>
+                  <td>{{ ch.doc.state if ch.doc else ch.student }}</td>
+                  <td>{{ ch.status }}{% if ch.why %}<br><span class="text-muted text-sm">{{ ch.why }}</span>{% endif %}</td></tr>
+              {% endfor %}
+            {% else %}
+              {% for req, listed, yours, status in requirement_rows(p, info) %}
+                <tr><th scope="row">{{ req }}</th><td>{{ listed }}</td><td>{{ yours }}</td><td>{{ status }}</td></tr>
+              {% endfor %}
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    <div class="finder-card-foot">
+      {{ source_flag(p) }}
+      {% if current_user.is_authenticated and current_user.is_student %}
+        {% if p.id in tracked %}
+          <span class="text-sm text-muted">{{ icon('check', 13) }} Tracking this application</span>
+        {% else %}
+          <form method="post" action="{{ url_for('student.application_create') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="program_id" value="{{ p.id }}">
+            <button class="btn btn-ghost btn-sm" type="submit">{{ icon('plus', 14) }} Track application<span class="visually-hidden"> for {{ p.name }}</span></button>
+          </form>
+        {% endif %}
+      {% endif %}
+    </div>
+    {{ card_actions('program', p, url_for('programs.detail', program_id=p.id), 'View program') }}
+  </article>
+{% endmacro %}
+
+{% block content %}
+<section class="finder-results-head">
+  <div class="container">
+    {% from "macros/ui.html" import breadcrumb %}
+    {{ breadcrumb([("Home", url_for('main.index')), ("Study Abroad Finder", url_for('finder.index')), ("Your options", None)]) }}
+    <h1 class="finder-title">Your study abroad options</h1>
+    <ul class="criteria-chips" aria-label="Your choices">
+      {% if c.fields %}<li>{{ icon('book', 13) }} {{ c.fields|join(', ') }}</li>{% endif %}
+      {% if c.level %}<li>{{ icon('graduation', 13) }} {{ level_names.get(c.level, c.level) }}</li>{% endif %}
+      {% if chosen_countries %}<li>{{ icon('globe', 13) }} {{ chosen_countries|map(attribute='name')|join(', ') }}</li>{% endif %}
+      {% if c.languages %}<li>{{ icon('language', 13) }} Taught in {{ c.languages|join(' or ') }}</li>{% endif %}
+      {% if c.intakes %}<li>{{ icon('calendar', 13) }} {{ c.intakes|join(', ') }} intake{% if c.year %} · {{ c.year }}{% endif %}</li>
+      {% elif c.year %}<li>{{ icon('calendar', 13) }} Starting {{ c.year }}</li>{% endif %}
+      {% if c.max_duration %}<li>{{ icon('clock', 13) }} Up to {{ c.max_duration }} months</li>{% endif %}
+      {% if c.max_tuition is not none %}<li>{{ icon('wallet', 13) }} Tuition up to €{{ '{:,}'.format(c.max_tuition) }}</li>{% endif %}
+      {% if c.living is not none %}<li>{{ icon('wallet', 13) }} Living {{ c.living|money(c.currency) }} per year</li>{% endif %}
+      {% if c.budget is not none %}<li>{{ icon('wallet', 13) }} Budget {{ c.budget|money(c.currency) }} per year</li>{% endif %}
+      {% if not c.chosen and c.budget is none and c.living is none and not c.year %}<li>No preferences chosen: showing everything</li>{% endif %}
+    </ul>
+    <div class="finder-head-actions">
+      {% if matches %}<a class="btn btn-primary" href="#programs-title">{{ icon('chevron-down', 15) }} Jump to programs</a>{% endif %}
+      <a class="btn btn-secondary" href="{{ edit_url }}">{{ icon('edit', 15) }} Edit answers</a>
+      <a class="btn btn-ghost" href="{{ url_for('finder.index') }}">Start again</a>
+    </div>
+    {% if c.ignored %}<p class="search-notice" role="status">{{ icon('info', 16) }} Some settings in this link weren't recognised and were ignored.</p>{% endif %}
+    <dl class="finder-counts" aria-label="Result counts">
+      <div><dt>Programs</dt><dd>{{ matches|length }}</dd></div>
+      <div><dt>Universities</dt><dd>{{ universities|length }}</dd></div>
+      <div><dt>Scholarships</dt><dd>{{ scholarships|length }}</dd></div>
+      <div><dt>Countries</dt><dd>{{ countries|length }}</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container finder-layout">
+    <div class="finder-side">
+      <details class="dashboard-card why-box" open data-collapse-narrow>
+        <summary><h2 class="card-title">Why am I seeing these results?</h2></summary>
+        {% if c.chosen %}
+          <p class="card-text">Programs were narrowed using what you chose:</p>
+          <ul class="plain-list why-list">
+            {% if c.fields %}<li>{{ icon('check', 14) }} <span>Field is {{ c.fields|join(' or ') }}</span></li>{% endif %}
+            {% if c.level %}<li>{{ icon('check', 14) }} <span>Degree is {{ level_names.get(c.level, c.level) }}</span></li>{% endif %}
+            {% if chosen_countries %}<li>{{ icon('check', 14) }} <span>University is in {{ chosen_countries|map(attribute='name')|join(' or ') }}</span></li>{% endif %}
+            {% if c.languages %}<li>{{ icon('check', 14) }} <span>Taught in {{ c.languages|join(' or ') }} (or not listed)</span></li>{% endif %}
+            {% if c.intakes %}<li>{{ icon('check', 14) }} <span>Starts in {{ c.intakes|join(' or ') }} (or not listed)</span></li>{% endif %}
+            {% if c.max_duration %}<li>{{ icon('check', 14) }} <span>Lasts up to {{ c.max_duration }} months (or not listed)</span></li>{% endif %}
+            {% if c.max_tuition is not none %}<li>{{ icon('check', 14) }} <span>{% if c.tuition_listed_only %}Verified tuition up to €{{ '{:,}'.format(c.max_tuition) }}{% else %}Verified tuition not above €{{ '{:,}'.format(c.max_tuition) }}; programs without verified tuition are kept{% endif %}</span></li>{% endif %}
+          </ul>
+        {% else %}
+          <p class="card-text">You haven't chosen any preferences, so every listed program is shown.</p>
+        {% endif %}
+        <h3 class="why-sub">What we could not check</h3>
+        <ul class="plain-list why-list is-muted">
+          <li>{{ icon('info', 14) }} <span>Entry requirements are listed as text, not in a form that can be compared automatically. Your grades and scores are shown beside them, not judged.</span></li>
+          {% if notes.total %}<li>{{ icon('info', 14) }} <span>Verified tuition is listed for {{ notes.tuition_known }} of {{ notes.total }} programs.</span></li>{% endif %}
+          <li>{{ icon('info', 14) }} <span>Deadlines are not listed in a comparable form, so results can't be sorted by deadline.</span></li>
+          {% if c.year %}<li>{{ icon('info', 14) }} <span>Programs list intake months, not years, so {{ c.year }} is kept as a planning note.</span></li>{% endif %}
+          {% if c.budget is not none or c.living is not none %}<li>{{ icon('info', 14) }} <span>Living costs are not listed, so your living and total budgets are planning notes and don't include or exclude programs.</span></li>{% endif %}
+          {% if notes.total %}<li>{{ icon('info', 14) }} <span>{{ notes.verified }} of {{ notes.total }} programs have been checked against their official source.</span></li>{% endif %}
+          {% if notes.page_programs %}<li>{{ icon('info', 14) }} <span>Structured requirements are recorded for {{ notes.structured_requirements }} of the {{ notes.page_programs }} programs on this page.</span></li>{% endif %}
+        </ul>
+        <h3 class="why-sub">Match labels</h3>
+        <dl class="label-rules">
+          <div><dt>{{ badge('Strong match', 'success') }}</dt><dd>Every choice confirmed by listed data, and the record is verified.</dd></div>
+          <div><dt>{{ badge('Good match', 'info') }}</dt><dd>Every choice confirmed, but the record isn't verified yet.</dd></div>
+          <div><dt>{{ badge('Potential match', 'neutral') }}</dt><dd>Nothing contradicts your choices, but some information is missing.</dd></div>
+        </dl>
+        <p class="card-footnote">No chances of admission, scholarships or visas are estimated.</p>
+      </details>
+
+      <details class="dashboard-card adjust-box" id="adjust"{% if not matches %} open{% endif %}>
+        <summary><h2 class="card-title">{{ icon('filter', 16) }} Adjust preferences</h2></summary>
+        <form method="get" action="{{ url_for('finder.results') }}" class="adjust-form" data-drop-empty>
+          <fieldset class="adjust-group"><legend>Fields</legend>
+            <div class="adjust-scroll">{% for f in opts.fields %}<label class="check-inline"><input type="checkbox" name="field" value="{{ f }}" {% if f in c.fields %}checked{% endif %}> {{ f }}</label>{% endfor %}</div>
+          </fieldset>
+          <div class="form-group"><label class="form-label" for="adj-level">Degree</label>
+            <select class="input select input-sm" id="adj-level" name="level"><option value="">Any</option>{% for lv in opts.levels %}<option value="{{ lv }}" {% if lv == c.level %}selected{% endif %}>{{ lv }}</option>{% endfor %}</select></div>
+          <fieldset class="adjust-group"><legend>Countries</legend>
+            <div class="adjust-scroll">{% for co in opts.countries %}<label class="check-inline"><input type="checkbox" name="country" value="{{ co.slug }}" {% if co.slug in c.countries %}checked{% endif %}> {{ co.name }}</label>{% endfor %}</div>
+          </fieldset>
+          <fieldset class="adjust-group"><legend>Language</legend>
+            {% for lang in opts.languages %}<label class="check-inline"><input type="checkbox" name="language" value="{{ lang }}" {% if lang in c.languages %}checked{% endif %}> {{ lang }}</label>{% endfor %}
+          </fieldset>
+          <fieldset class="adjust-group"><legend>Intake</legend>
+            {% for m in opts.intakes %}<label class="check-inline"><input type="checkbox" name="intake" value="{{ m }}" {% if m in c.intakes %}checked{% endif %}> {{ m }}</label>{% endfor %}
+          </fieldset>
+          <div class="form-group"><label class="form-label" for="adj-duration">Maximum length</label>
+            <select class="input select input-sm" id="adj-duration" name="duration"><option value="">Any</option>{% for v, l in opts.durations.items() %}<option value="{{ v }}" {% if v == (c.max_duration|string) %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="form-group"><label class="form-label" for="adj-tuition">Maximum annual tuition (EUR)</label>
+            <input class="input input-sm" type="number" id="adj-tuition" name="max_tuition" min="0" max="200000" step="500" value="{{ c.max_tuition if c.max_tuition is not none else '' }}"></div>
+          <label class="check-inline"><input type="checkbox" name="listed_tuition" value="1" {% if c.tuition_listed_only %}checked{% endif %}> Only programs with verified tuition within the limit</label>
+          {% if c.budget is not none %}<input type="hidden" name="budget" value="{{ c.budget }}">{% endif %}
+          {% if c.living is not none %}<input type="hidden" name="living" value="{{ c.living }}">{% endif %}
+          {% if c.budget is not none or c.living is not none %}<input type="hidden" name="currency" value="{{ c.currency }}">{% endif %}
+          {% if c.year %}<input type="hidden" name="year" value="{{ c.year }}">{% endif %}
+          <label class="check-inline"><input type="checkbox" name="scholarships" value="0" {% if not c.scholarships %}checked{% endif %}> Hide scholarships</label>
+          <div class="filters-actions"><button class="btn btn-primary btn-sm" type="submit">Update results</button></div>
+          <p class="form-help">These changes affect this search only.</p>
+        </form>
+      </details>
+
+      <section class="dashboard-card profile-box" aria-labelledby="profile-box-title">
+        <h2 class="card-title" id="profile-box-title">Your information</h2>
+        {% set yours = [] %}
+        {% if info.gpa[0] is not none %}{% set _ = yours.append(('GPA', info.gpa[0]|string ~ (' / ' ~ '%g'|format(info.gpa_scale[0]) if info.gpa_scale[0] else ''), info.gpa[1])) %}{% endif %}
+        {% if info.english_test[0] %}{% set _ = yours.append(('English', (info.english_test[0] ~ ' ' ~ (info.english_score[0] or '')).strip(), info.english_test[1])) %}{% endif %}
+        {% if info.work_experience_years[0] is not none %}{% set _ = yours.append(('Work experience', '%g'|format(info.work_experience_years[0]) ~ ' years', info.work_experience_years[1])) %}{% endif %}
+        {% if yours %}
+          <dl class="key-facts compact">
+            {% for label, value, source in yours %}<div><dt>{{ label }}</dt><dd>{{ value }} <span class="source-tag {{ 'is-search' if source == 'search' else '' }}">{{ 'This search' if source == 'search' else 'Profile' }}</span></dd></div>{% endfor %}
+          </dl>
+        {% else %}
+          <p class="card-text">No grades or test scores given. Add them to see them beside each program's listed requirements.</p>
+        {% endif %}
+        <a class="btn btn-ghost btn-sm" href="{{ edit_url }}">Edit my answers</a>
+        {% if has_personal %}
+          <form method="post" action="{{ url_for('finder.forget') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% for key, value in c.to_args().items() %}{% if value is iterable and value is not string %}{% for v in value %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+            <button class="btn btn-ghost btn-sm" type="submit">{{ 'Use my profile instead' if current_user.is_authenticated and current_user.is_student else 'Clear my answers from this browser' }}</button>
+          </form>
+        {% endif %}
+
+        {% if current_user.is_authenticated and current_user.is_student %}
+          <div class="save-box">
+            {% if changes %}
+              <h3 class="why-sub">Save to my profile</h3>
+              <p class="card-text">Your profile won't change unless you save. Saving would update:</p>
+              <ul class="change-list">
+                {% for name, (old, new) in changes.items() %}
+                  <li><strong>{{ field_labels[name] }}:</strong> {{ new }} <span class="text-muted">(now: {{ old if old not in (none, '') else 'not set' }})</span></li>
+                {% endfor %}
+              </ul>
+              <form method="post" action="{{ url_for('finder.save') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% for key, value in c.to_args().items() %}{% if value is iterable and value is not string %}{% for v in value %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+                <button class="btn btn-primary btn-sm" type="submit">Save these preferences to my profile</button>
+              </form>
+            {% else %}
+              <p class="card-footnote">{{ icon('check', 13) }} Your saved profile already matches this search.</p>
+            {% endif %}
+          </div>
+        {% elif not current_user.is_authenticated %}
+          <div class="save-box">
+            <p class="card-text">Want to keep these preferences, save programs and track applications?</p>
+            <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register') }}">Create an account to save your preferences</a>
+          </div>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="finder-main">
+      {% if matches %}
+        <section aria-labelledby="programs-title">
+          <div class="results-toolbar">
+            <h2 class="block-title" id="programs-title" tabindex="-1">Programs <span class="tab-count">{{ matches|length }}</span></h2>
+            <form method="get" action="{{ url_for('finder.results') }}" class="results-controls" data-drop-empty>
+              {% for key, value in c.to_args().items() %}{% if value is iterable and value is not string %}{% for v in value %}<input type="hidden" name="{{ key }}" value="{{ v }}">{% endfor %}{% else %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+              <label class="visually-hidden" for="finder-sort">Sort programs</label>
+              <select class="input select input-sm" id="finder-sort" name="sort" data-autosubmit-self>
+                {% for value, label in opts.sorts.items() %}<option value="{{ value }}" {% if value == sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <noscript><button class="btn btn-secondary btn-sm" type="submit">Sort</button></noscript>
+            </form>
+          </div>
+          <p class="results-count" role="status">Showing {{ page.first }}–{{ page.last }} of {{ page.total }}</p>
+          {% if related %}{% set r_args, r_fields, r_extra = related %}
+            <p class="related-hint" role="note">{{ icon('info', 15) }} <span>Related fields could widen your search:
+              {{ r_fields[:4]|join(', ') }}{% if r_fields|length > 4 %} and {{ r_fields|length - 4 }} more{% endif %}.
+              <a href="{{ url_for('finder.results', **r_args) }}">Include them ({{ r_extra }} more program{{ '' if r_extra == 1 else 's' }})</a></span></p>
+          {% endif %}
+
+          <div class="finder-list">{% for m in page.items %}{{ program_result(m) }}{% endfor %}</div>
+          {{ pagination(page, 'finder.results') }}
+        </section>
+
+        <section class="finder-section" aria-labelledby="unis-title">
+          <h2 class="block-title" id="unis-title">Universities <span class="tab-count">{{ universities|length }}</span></h2>
+          <ul class="uni-rows">
+            {% for u, n in universities %}
+              <li><a class="uni-row" href="{{ url_for('universities.detail', university_id=u.id) }}">{{ uni_logo(u) }}
+                <span><strong>{{ u.name }}</strong><span class="text-muted text-sm">{{ u.city }}, {{ u.country.name }}</span></span>
+                <span class="uni-row-count">{{ n }} matching program{{ '' if n == 1 else 's' }}</span></a></li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        {% if scholarships %}
+        <section class="finder-section" aria-labelledby="sch-title">
+          <h2 class="block-title" id="sch-title">Potential scholarship opportunities <span class="tab-count">{{ scholarships|length }}</span></h2>
+          <p class="section-note">Chosen because the destination, degree level and field fit your search. Eligibility is decided by each provider: review the official call.</p>
+          <div class="results-grid cols-2">{% for s in scholarships %}{{ scholarship_card(s) }}{% endfor %}</div>
+        </section>
+        {% endif %}
+
+        <section class="finder-section" aria-labelledby="co-title">
+          <h2 class="block-title" id="co-title">Countries <span class="tab-count">{{ countries|length }}</span></h2>
+          <div class="results-grid cols-3">{% for co, n in countries %}{{ country_card(co, program_counts.get(co.id, 0)) }}{% endfor %}</div>
+        </section>
+
+        {% if guides %}
+        <section class="finder-section" aria-labelledby="guide-title">
+          <h2 class="block-title" id="guide-title">Guides for your destinations</h2>
+          <ul class="related-list">{% for a in guides %}<li><a href="{{ url_for('main.guide', slug=a.slug) }}">{{ a.title }}</a> <span class="list-meta">{{ a.category }}</span></li>{% endfor %}</ul>
+        </section>
+        {% endif %}
+      {% else %}
+        <div class="search-empty">
+          <h2 class="search-empty-title">No exact matches found</h2>
+          <p>No listed program fits all of your choices. Your choices have not been changed. Try widening one of them:</p>
+          {% if related %}{% set r_args, r_fields, r_extra = related %}
+            <p class="related-hint" role="note">{{ icon('info', 15) }} <span>Related fields could widen your search:
+              {{ r_fields[:4]|join(', ') }}{% if r_fields|length > 4 %} and {{ r_fields|length - 4 }} more{% endif %}.
+              <a href="{{ url_for('finder.results', **r_args) }}">Include them ({{ r_extra }} more program{{ '' if r_extra == 1 else 's' }})</a></span></p>
+          {% endif %}
+          {% if relax %}
+            <ul class="relax-list">
+              {% for key, label, n in relax %}<li><a class="btn btn-secondary btn-sm" href="{{ without(key) }}">{{ label }}</a> <span class="text-muted">shows {{ n }} program{{ '' if n == 1 else 's' }}</span></li>{% endfor %}
+            </ul>
+          {% elif keep_only %}
+            <p class="card-text">Removing any single choice still finds nothing. You could search on just one of them:</p>
+            <ul class="relax-list">
+              {% for key, label, n in keep_only %}<li><a class="btn btn-secondary btn-sm" href="{{ only(key) }}">{{ label }}</a> <span class="text-muted">shows {{ n }} program{{ '' if n == 1 else 's' }}</span></li>{% endfor %}
+            </ul>
+          {% endif %}
+          <h3 class="search-empty-sub">Other ideas</h3>
+          <ul class="plain-list">
+            <li>{{ icon('globe', 14) }} <span>Add more countries</span></li>
+            <li>{{ icon('book', 14) }} <span>Choose a broader or related field</span></li>
+            <li>{{ icon('calendar', 14) }} <span>Allow more intake months</span></li>
+            <li>{{ icon('wallet', 14) }} <span>Raise or remove the tuition limit</span></li>
+          </ul>
+          <div class="search-empty-actions"><a class="btn btn-primary" href="{{ edit_url }}">Edit answers</a><a class="btn btn-ghost" href="{{ url_for('programs.index') }}">Browse all programs</a></div>
+        </div>
+      {% endif %}
+      <p class="catalog-disclaimer">{{ icon('info', 16) }} Globify helps you explore options. Admission, scholarships and visas are decided by universities, providers and authorities. Always check official requirements before applying.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/finder.js') }}" defer></script>{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "student/deadlines/_base.html" %}
+{% import "macros/deadlines.html" as dl with context %}
+{% from "macros/ui.html" import empty_state, local_time %}
+{% from "macros/wizard.html" import render_choice_grid %}
+{% block title %}My reminders{% endblock %}
+{% block page_title %}My reminders{% endblock %}
+{% block page_subtitle %}Your own dates and the recommended steps you added. The same items appear under Tasks.{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for('student.deadline_reminder_new') }}">{{ icon('plus', 16) }} Add reminder</a>{% endblock %}
+{% block content %}
+{{ dl.subnav('student.deadline_reminders') }}
+<section class="dashboard-card" aria-labelledby="open-title">
+  <h2 class="card-title" id="open-title">Active <span class="tag-count">{{ items|length }}</span></h2>
+  {% if items %}<ul class="dl-list">{% for item in items %}{{ dl.row(item, True) }}{% endfor %}</ul>
+  {% else %}{{ empty_state('No active reminders', 'Add a date you want to remember, or add steps from a preparation timeline.', 'bell', 'Add reminder', url_for('student.deadline_reminder_new')) }}{% endif %}
+</section>
+<h2 class="dl-heading">Reminder history</h2>
+<div class="dl-two">
+  <section class="dashboard-card" aria-labelledby="done-title">
+    <h3 class="card-title" id="done-title">Completed <span class="tag-count">{{ done|length }}</span></h3>
+    {% if done %}<ul class="dl-list">{% for item in done %}{{ dl.row(item, True) }}{% endfor %}</ul>
+    {% else %}<p class="card-text">Finished reminders are kept here.</p>{% endif %}
+  </section>
+  <section class="dashboard-card" aria-labelledby="log-title">
+    <h3 class="card-title" id="log-title">Sent reminders</h3>
+    {% if log %}<ul class="plain-list dl-log">{% for entry in log %}<li>{{ entry.title }}<span class="list-meta">Sent {{ local_time(entry.sent_at, '%d %b %Y, %H:%M') }} for {{ entry.due_date|date }}</span></li>{% endfor %}</ul>
+      {% if log|length == limit %}<p class="card-footnote">The latest {{ limit }} are shown.</p>{% endif %}
+    {% else %}<p class="card-text">No reminder has been sent yet.</p>{% endif %}
+  </section>
+</div>
+<section class="dashboard-card" id="reminder-times" aria-labelledby="times-title">
+  <h2 class="card-title" id="times-title">When to remind me</h2>
+  <form method="post" action="{{ url_for('student.deadline_settings') }}">
+    {{ form.hidden_tag() }}
+    {{ render_choice_grid(form.days, "Used for official deadlines, target dates and reminders. A single reminder can have its own times. Choose nothing to switch deadline reminders off.") }}
+    <p class="card-footnote">Reminders are sent to your Globify notifications only. There are no emails or phone alerts.</p>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save reminder times</button></div>
+  </form>
+</section>
+{% endblock %}

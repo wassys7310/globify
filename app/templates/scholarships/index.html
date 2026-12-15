@@ -1,0 +1,66 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import discovery_header, scholarship_card, filter_select, filter_group, filter_check, filter_panel, filter_chips, results_toolbar with context %}
+{% from "macros/ui.html" import pagination, empty_state %}
+{% block title %}Scholarships{% endblock %}
+{% block meta_description %}Find scholarships from governments, universities and international programs, filtered by country, degree level and field.{% endblock %}
+{% block content %}
+<div data-live-root>
+{{ discovery_header("Find funding for your studies", "Scholarships from governments, universities and international programs. Eligibility and deadlines change every cycle, so each record links to the official call.", "Scholarships",
+                    filters.q, "Name, provider or subject", "Search scholarships by name, provider or subject",
+                    [('award', totals.scholarships, 'scholarships'), ('globe', totals.countries, 'countries'), ('university', totals.universities, 'universities')]) }}
+
+<section class="disco-body">
+  <div class="container catalog-layout">
+    {% call filter_panel('scholarships.index', active_filters, view) %}
+      {% call filter_group('place', 'Where', [filters.country, filters.university], open=True) %}
+        {{ filter_select('country', 'Study country', options.countries, filters.country, 'All countries') }}
+        {% if options.universities %}{{ filter_select('university', 'University', options.universities, filters.university or '', 'Any university') }}{% endif %}
+      {% endcall %}
+      {% call filter_group('study', 'Degree and field', [filters.level, filters.field], open=True) %}
+        {{ filter_select('level', 'Degree level', options.levels|as_choices, filters.level, 'All levels') }}
+        {{ filter_select('field', 'Field of study', options.fields|as_choices, filters.field, 'All fields') }}
+      {% endcall %}
+      {% call filter_group('funding', 'Funding', [filters.funding, filters.type, filters.fully_funded]) %}
+        {{ filter_select('funding', 'Funding type', options.fundings|as_choices, filters.funding, 'Any funding type') }}
+        {% if options.types %}{{ filter_select('type', 'Scholarship type', options.types, filters.type, 'Any type') }}{% endif %}
+        {% if options.has_fully_funded %}<div class="filter-checks">{{ filter_check('fully_funded', 'Explicitly fully funded', filters.fully_funded) }}</div>{% endif %}
+      {% endcall %}
+      {% call filter_group('timing', 'Deadline and status', [filters.deadline, filters.status]) %}
+        {{ filter_select('deadline', 'Verified deadline', options.deadlines|dictsort, filters.deadline, 'Any time') }}
+        {{ filter_select('status', 'Status', options.statuses|as_choices, filters.status, 'Any status') }}
+      {% endcall %}
+      {% call filter_group('who', 'Eligibility and sources', [filters.nationality, filters.verified]) %}
+        <div class="form-group">
+          <label class="form-label" for="f-nationality">Nationality listed</label>
+          <input class="input input-sm" type="text" id="f-nationality" name="nationality" value="{{ filters.nationality }}" maxlength="60" placeholder="e.g. Indian" data-live-typing>
+          <p class="form-help">Matches the eligibility text. Always confirm in the official call.</p>
+        </div>
+        <fieldset class="filter-checks">
+          <legend class="form-label">Show only</legend>
+          {{ filter_check('verified', 'Verified information only', filters.verified) }}
+        </fieldset>
+      {% endcall %}
+      {% if filters.program %}<input type="hidden" name="program" value="{{ filters.program }}">{% endif %}
+    {% endcall %}
+
+    <div class="results" data-live-results>
+      <h2 class="visually-hidden">Scholarships</h2>
+      <div class="results-swap" data-live="results">
+        {{ results_toolbar(page, 'scholarships.index', view, options.sorts, filters.sort, 'scholarships', active_filters) }}
+        {{ filter_chips(chips, url_for('scholarships.index')) }}
+        {% if page.items %}
+          <div class="results-{{ view }}">
+            {% for s in page.items %}{{ scholarship_card(s, view, facts=facts.get(s.id), match=matches.get(s.id)) }}{% endfor %}
+          </div>
+          {{ pagination(page, 'scholarships.index') }}
+        {% else %}
+          <div class="card">{{ empty_state('No scholarships match these filters', 'Try another country or degree level.', 'search', 'Clear filters', url_for('scholarships.index')) }}</div>
+        {% endif %}
+      </div>
+      <p class="catalog-disclaimer">{{ icon('info', 16) }} A status of "Check official website" means we have not confirmed the current cycle. Read the official call before applying.</p>
+    </div>
+  </div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

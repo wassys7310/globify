@@ -1,0 +1,84 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb, badge %}
+{% from "macros/forms.html" import render_field, render_checkbox %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/admin.html" import history_table, meter %}
+{% set plural_title = r.plural|capitalize if r.plural[0].islower() else r.plural %}
+{% set name = (obj.name or obj.title or obj.question) if obj else 'New ' ~ r.singular %}
+{% block title %}{{ name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('admin.dashboard'))] + ([(hub[0], url_for(hub[1]))] if hub and hub[1] else []) + [(plural_title, url_for(r.endpoint())), (name|truncate(50), None)]) }}{% endblock %}
+{% block page_title %}{{ name }}{% endblock %}
+{% block page_subtitle %}{% if obj %}Last changed {{ obj.updated_at|time_ago }}{% if obj.updated_by is defined and obj.updated_by %} by {{ obj.updated_by.full_name }}{% endif %}{% else %}Fill in the details below.{% endif %}{% endblock %}
+{% block page_actions %}
+  {% if obj and r.public_url and r.public_url(obj) %}<a class="btn btn-secondary" href="{{ r.public_url(obj) }}" target="_blank" rel="noopener">View on site {{ icon('external', 14) }}</a>{% endif %}
+{% endblock %}
+{% block content %}
+<div class="admin-edit">
+  <form class="dashboard-card form admin-form" method="post" novalidate data-validate>
+    {{ form.hidden_tag() }}
+    {% if form.errors %}<div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please fix the highlighted fields.</strong></div></div>{% endif %}
+    {% if r.hint %}<p class="form-note">{{ icon('info', 14) }} {{ r.hint }}</p>{% endif %}
+    {% for section, names in form.SECTIONS %}
+      <fieldset class="form-section">
+        <legend class="form-legend">{{ section }}</legend>
+        {% for fname in names %}{% set f = form[fname] %}
+          {% if f.type == 'BooleanField' %}{{ render_checkbox(f) }}
+          {% elif f.type == 'TextAreaField' %}{{ render_textarea(f, f.description or None, 10 if fname == 'body' else 4) }}
+          {% elif f.type == 'DateField' %}{{ render_field(f, type='date', help=f.description or None) }}
+          {% elif f.type == 'IntegerField' %}{{ render_field(f, type='number', inputmode='numeric', help=f.description or None) }}
+          {% else %}{{ render_field(f, help=f.description or None) }}{% endif %}
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+    <div class="form-actions sticky-actions">
+      <a class="btn btn-ghost" href="{{ url_for(r.endpoint()) }}">Cancel</a>
+      <button class="btn btn-primary" type="submit">{{ 'Save changes' if obj else 'Create ' ~ r.singular }}</button>
+    </div>
+  </form>
+
+  {% if obj %}
+  <aside class="admin-side">
+    {% if completeness %}{% set pct, missing = completeness %}
+      <section class="dashboard-card" aria-labelledby="cmp-title">
+        <h2 class="card-title" id="cmp-title">Completeness</h2>
+        {{ meter(pct, 'of key information filled in') }}
+        {% if missing %}
+          <p class="card-text text-sm">Still missing:</p>
+          <ul class="missing-list">{% for m in missing %}<li>{{ icon('alert', 13) }} {{ m|capitalize }}</li>{% endfor %}</ul>
+          <p class="form-help">Fill these in only from the official source. Leave a field empty rather than guess.</p>
+        {% else %}<p class="card-text text-sm">{{ icon('check', 14) }} Every key field is filled in and the record is verified.</p>{% endif %}
+      </section>
+    {% endif %}
+    {% if r.verifiable %}
+      <section class="dashboard-card">
+        <h2 class="card-title">Verification</h2>
+        <p class="card-text">{% if obj.is_verified %}{{ badge(obj.verification_label, 'success') }}{% else %}{{ badge('Awaiting verification', 'info') if obj.trust is defined else badge('Shown as demo data', 'warning') }}{% endif %}</p>
+        {% if obj.next_review is defined and obj.next_review %}<p class="card-text text-sm">Next review: {{ obj.next_review|date }}</p>{% endif %}
+        <p class="card-text text-sm">Checked this record against its official source today? Record it in one click.</p>
+        <form method="post" action="{{ url_for(r.endpoint('verify'), item_id=obj.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-secondary btn-block" type="submit" {% if not obj.official_url %}disabled title="Add an official source URL first"{% endif %}>{{ icon('shield', 14) }} Mark verified today</button>
+        </form>
+        {% if not obj.official_url %}<p class="form-help">Add an official source URL first.</p>{% endif %}
+      </section>
+    {% endif %}
+    <section class="dashboard-card">
+      <h2 class="card-title">Change history</h2>
+      {{ history_table(history) }}
+    </section>
+    <section class="dashboard-card danger-zone">
+      <h2 class="card-title">Delete</h2>
+      {% if blockers %}
+        <p class="card-text text-sm">This can't be deleted because {{ blockers|join(' and ') }}.</p>
+      {% else %}
+        <form method="post" action="{{ url_for(r.endpoint('delete'), item_id=obj.id) }}"
+              data-confirm="Delete '{{ name }}'? This can't be undone." data-confirm-title="Delete {{ r.singular }}?" data-confirm-label="Delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-danger btn-block" type="submit">{{ icon('trash', 14) }} Delete {{ r.singular }}</button>
+        </form>
+      {% endif %}
+    </section>
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

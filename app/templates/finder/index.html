@@ -1,0 +1,147 @@
+{% extends "layouts/public.html" %}
+{% from "macros/forms.html" import render_field, render_checkbox %}
+{% block title %}Study Abroad Finder{% endblock %}
+{% block meta_description %}Tell us what and where you'd like to study and see matching programs, universities, scholarships and destinations, with the reasons each one appears.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/finder.css') }}">{% endblock %}
+
+{% macro from_profile_tag(section) %}{% if section in from_profile %}<span class="source-tag">{{ icon('user', 12) }} From your profile</span>{% endif %}{% endmacro %}
+
+{% macro choice_grid(field, name_attr, searchable=False) %}
+  {% if searchable %}
+    <div class="choice-search">
+      <label class="visually-hidden" for="{{ field.id }}-filter">Filter {{ field.label.text|lower }}</label>
+      <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 16) }}</span>
+      <input class="input input-sm" type="search" id="{{ field.id }}-filter" placeholder="Filter the list" data-choice-filter="{{ field.id }}-grid" autocomplete="off">
+    </div>
+  {% endif %}
+  <div class="choice-grid" id="{{ field.id }}-grid">
+    {% for value, label in field.choices %}
+      <label class="choice" data-choice-label="{{ label|lower }}">
+        <input type="checkbox" name="{{ name_attr }}" value="{{ value }}" {% if field.data and value in field.data %}checked{% endif %}>
+        <span>{{ label }}</span>
+      </label>
+    {% endfor %}
+  </div>
+  {% if field.errors %}<p class="form-error">{{ field.errors[0] }}</p>{% endif %}
+{% endmacro %}
+
+{% block content %}
+<section class="finder-hero">
+  <div class="container finder-hero-inner">
+    <p class="eyebrow">Study Abroad Finder</p>
+    <h1 class="finder-title">Find study abroad options that fit you</h1>
+    <p class="finder-lead">Answer a few questions. Skip anything you're unsure about. You'll see programs, universities, scholarships and destinations that match what you chose, and why each one appears.</p>
+    <p class="finder-disclaimer">{{ icon('info', 14) }} This is a discovery tool. It does not predict admission, eligibility or scholarships.</p>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container finder-shell">
+    {% if form.errors %}
+      <div class="alert alert-danger" role="alert" tabindex="-1" id="finder-errors">{{ icon('alert') }}
+        <div><strong>Please check {{ form.errors|length }} answer{{ '' if form.errors|length == 1 else 's' }}.</strong>
+          <ul>{% for name, errs in form.errors.items() %}<li><a href="#{{ form[name].id }}">{{ form[name].label.text }}: {{ errs[0] }}</a></li>{% endfor %}</ul></div></div>
+    {% endif %}
+
+    {% if has_profile %}
+      <div class="profile-choice" role="note">
+        {% if mode == 'blank' %}
+          <p><strong>Starting with blank answers.</strong> Your saved profile hasn't changed.</p>
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('finder.index', start='profile') }}">{{ icon('user', 14) }} Use my profile</a>
+        {% else %}
+          <p><strong>Answers marked "From your profile" come from your saved profile.</strong> Edit anything for this search:
+            your profile only changes if you choose "Save to my profile" on the results page.</p>
+          <div class="profile-choice-actions">
+            <a class="btn btn-secondary btn-sm" href="{{ url_for('finder.index', start='profile') }}">{{ icon('user', 14) }} Use my profile</a>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('finder.index', start='blank') }}">Start with blank answers</a>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div class="finder-progress" data-finder-progress hidden>
+      <div class="finder-progress-head"><span data-step-label>Step 1 of 8</span><span data-step-name></span></div>
+      <div class="progress progress-sm" role="progressbar" aria-label="Finder progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12"><span class="progress-fill" style="width:12%" data-step-bar></span></div>
+    </div>
+
+    <form class="finder-form" method="post" action="{{ url_for('finder.index') }}" data-finder novalidate>
+      {{ form.hidden_tag() }}
+
+      <fieldset class="finder-step" data-step="1" data-step-title="Field of study">
+        <legend class="finder-step-title">What do you want to study? {{ from_profile_tag('field') }}</legend>
+        <p class="finder-step-help">Choose one or more fields. Not sure yet? Leave this empty to see every field.</p>
+        {{ choice_grid(form.field, 'field', searchable=True) }}
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="2" data-step-title="Degree">
+        <legend class="finder-step-title">Which degree are you aiming for? {{ from_profile_tag('level') }}</legend>
+        <div class="choice-grid choice-grid-wide">
+          {% for value, label in form.level.choices %}
+            <label class="choice"><input type="radio" name="level" value="{{ value }}" {% if (form.level.data or '') == value %}checked{% endif %}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="3" data-step-title="Destination">
+        <legend class="finder-step-title">Where would you like to study? {{ from_profile_tag('country') }}</legend>
+        <p class="finder-step-help">Choose any number of countries, or none for no preference.</p>
+        {{ choice_grid(form.country, 'country') }}
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="4" data-step-title="Academic profile">
+        <legend class="finder-step-title">Your academic background <span class="optional-tag">Optional</span> {{ from_profile_tag('academic') }}</legend>
+        <p class="finder-step-help">Used only to show your information next to each program's listed requirements. It is kept for this browser session and never added to shareable links.</p>
+        <div class="form-row">{{ render_field(form.current_education) }}{{ render_field(form.field_of_study, placeholder="e.g. Computer Engineering") }}</div>
+        <div class="form-row">
+          {{ render_field(form.gpa, type="number", inputmode="decimal", step="0.01", help="As shown on your transcript. Grades are never converted between scales.") }}
+          {{ render_field(form.gpa_scale) }}
+        </div>
+        {{ render_field(form.work_experience_years, type="number", inputmode="decimal", step="0.5", help="Enter 0 if you have none.") }}
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="5" data-step-title="English">
+        <legend class="finder-step-title">English test <span class="optional-tag">Optional</span> {{ from_profile_tag('english') }}</legend>
+        <div class="form-row">{{ render_field(form.english_test) }}{{ render_field(form.english_score, placeholder="e.g. 7.0 or 98") }}</div>
+        <p class="form-help">Not taken yet? Choose "Not taken yet - planning to".</p>
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="6" data-step-title="Budget">
+        <legend class="finder-step-title">Budget <span class="optional-tag">Optional</span> {{ from_profile_tag('budget') }}</legend>
+        <p class="finder-step-help">Tuition is compared only with verified tuition figures in EUR. Nothing is converted between currencies, and living costs are not listed in the catalogue.</p>
+        {{ render_field(form.max_tuition, type="number", inputmode="numeric", step="500", placeholder="e.g. 15000") }}
+        {{ render_checkbox(form.listed_tuition) }}
+        <div class="form-row">
+          {{ render_field(form.living, type="number", inputmode="numeric", help="Accommodation, food, transport and other costs.") }}
+          {{ render_field(form.budget, type="number", inputmode="numeric", help="Tuition and living costs together.") }}
+        </div>
+        {{ render_field(form.currency, help="Used for your living and total budgets. Living costs aren't stored in the catalogue, so these are planning notes and don't include or exclude programs.") }}
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="7" data-step-title="Intake">
+        <legend class="finder-step-title">When would you like to start? <span class="optional-tag">Optional</span></legend>
+        <p class="finder-step-help">Programs list intake months, not years. The year you choose is kept as a planning note.</p>
+        {{ choice_grid(form.intake, 'intake') }}
+        {{ render_field(form.year) }}
+      </fieldset>
+
+      <fieldset class="finder-step" data-step="8" data-step-title="Preferences">
+        <legend class="finder-step-title">Anything else? <span class="optional-tag">Optional</span></legend>
+        <h3 class="finder-substep">Language of instruction</h3>
+        {{ choice_grid(form.language, 'language') }}
+        {{ render_field(form.duration) }}
+        {{ render_checkbox(form.scholarships) }}
+      </fieldset>
+
+      <div class="finder-nav" data-finder-nav>
+        <button class="btn btn-ghost" type="button" data-step-back hidden>{{ icon('chevron-left', 16) }} Back</button>
+        <span class="finder-nav-spacer"></span>
+        <button class="btn btn-secondary" type="button" data-step-skip hidden>Skip</button>
+        <button class="btn btn-primary" type="button" data-step-next hidden>Next {{ icon('chevron-right', 16) }}</button>
+        <button class="btn btn-primary" type="submit" data-step-submit>{{ icon('search', 16) }} See my options</button>
+      </div>
+    </form>
+    {% if has_search %}<p class="finder-footnote">{{ icon('info', 14) }} Your answers for this search are kept in this browser until you close it or clear them from the results page.</p>{% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/finder.js') }}" defer></script>{% endblock %}

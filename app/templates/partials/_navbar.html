@@ -1,0 +1,108 @@
+{# Public navigation. Menus use the disclosure pattern (button + panel), recommended for site navigation. #}
+{% set menu = public_menu() %}
+{% macro menu_entry(item) %}
+  <li>
+    {% if item.soon %}
+      <span class="menu-link is-soon" aria-disabled="true">
+        <span class="menu-link-icon" aria-hidden="true">{{ icon(item.icon, 18) }}</span>
+        <span class="menu-link-text"><span class="menu-link-label">{{ item.label }} <span class="soon-tag">Soon</span></span><span class="menu-link-desc">{{ item.description }}</span></span>
+      </span>
+    {% else %}
+      <a class="menu-link" href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>
+        <span class="menu-link-icon" aria-hidden="true">{{ icon(item.icon, 18) }}</span>
+        <span class="menu-link-text"><span class="menu-link-label">{{ item.label }}{% if item.note %} <span class="menu-link-note">{{ item.note }}</span>{% endif %}</span><span class="menu-link-desc">{{ item.description }}</span></span>
+      </a>
+    {% endif %}
+  </li>
+{% endmacro %}
+{% macro menu_links(group) %}
+  {% for heading, items in group.sections %}
+    {% if heading %}<p class="menu-heading">{{ heading }}</p>{% endif %}
+    <ul class="menu-links{% if items|length > 3 %} is-wide{% endif %}">{% for item in items %}{{ menu_entry(item) }}{% endfor %}</ul>
+  {% endfor %}
+  {% if group.hint %}
+    <a class="menu-hint" href="{{ group.hint.url }}">{{ icon(group.hint.icon, 18) }}<span><strong>{{ group.hint.label }}</strong> {{ group.hint.description }}</span>{{ icon('arrow-right', 16) }}</a>
+  {% endif %}
+{% endmacro %}
+
+<header class="navbar">
+  <div class="container navbar-inner">
+    <a class="brand" href="{{ url_for('main.index') }}" aria-label="{{ app_name }} home">
+      {% include "partials/_brand_mark.html" %}{{ app_name }}
+    </a>
+
+    <nav class="navbar-menu" aria-label="Main">
+      <ul class="menu-bar">
+        {% for group in menu %}
+          <li class="menu-item" data-menu>
+            <button class="menu-trigger{% if group.active %} is-active{% endif %}" type="button" aria-expanded="false"
+                    aria-controls="menu-{{ group.key }}" data-menu-trigger>
+              {{ group.label }}{{ icon('chevron-down', 16) }}
+            </button>
+            <div class="menu-panel" id="menu-{{ group.key }}" hidden>
+              {{ menu_links(group) }}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    {% include "partials/_theme_toggle.html" %}
+    <div class="navbar-actions">
+      {% if request.endpoint != 'main.search' %}
+      <div class="nav-search" data-nav-search>
+        <a class="icon-btn" href="{{ url_for('main.search') }}" aria-label="Search" aria-controls="nav-search-panel"
+           aria-expanded="false" data-nav-search-toggle>{{ icon('search', 20) }}</a>
+        <div class="nav-search-panel" id="nav-search-panel" hidden>
+          <form class="nav-search-form" method="get" action="{{ url_for('main.search') }}" role="search" data-search-box>
+            <label class="visually-hidden" for="nav-search-input">Search destinations, universities, programs, scholarships and guides</label>
+            <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 18) }}</span>
+            <input class="input" type="search" id="nav-search-input" name="q" maxlength="100" autocomplete="off"
+                   placeholder="Search universities, programs, scholarships…" data-search-input>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-ghost" href="{{ dashboard_url }}">{{ dashboard_label }}</a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-secondary" type="submit">{{ icon('logout', 16) }}<span>Sign out</span></button>
+        </form>
+      {% else %}
+        <a class="btn btn-ghost nav-signin" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }}<span>Sign in</span></a>
+        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Sign up</a>
+      {% endif %}
+    </div>
+
+    <button class="icon-btn navbar-toggle" type="button" data-nav-toggle aria-controls="mobile-nav" aria-expanded="false" aria-label="Open menu">
+      {{ icon('menu', 22) }}
+    </button>
+  </div>
+
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Main (mobile)" hidden>
+    <form class="mobile-search" method="get" action="{{ url_for('main.search') }}" role="search">
+      <label class="visually-hidden" for="mobile-search-input">Search</label>
+      <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 18) }}</span>
+      <input class="input" type="search" id="mobile-search-input" name="q" maxlength="100" placeholder="Search Globify">
+    </form>
+    {% for group in menu %}
+      <details class="mobile-group"{% if group.active %} open{% endif %}>
+        <summary><span class="mobile-group-icon" aria-hidden="true">{{ icon(group.icon, 18) }}</span>{{ group.label }}<span class="accordion-icon" aria-hidden="true">{{ icon('chevron-down', 18) }}</span></summary>
+        <div class="mobile-group-body">{{ menu_links(group) }}</div>
+      </details>
+    {% endfor %}
+    <div class="mobile-nav-actions">
+      {% if current_user.is_authenticated %}
+        <a class="btn btn-primary btn-block" href="{{ dashboard_url }}">{{ dashboard_label }}</a>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-secondary btn-block" type="submit">{{ icon('logout', 16) }}<span>Sign out</span></button>
+        </form>
+      {% else %}
+        <a class="btn btn-secondary btn-block" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }}<span>Sign in</span></a>
+        <a class="btn btn-primary btn-block" href="{{ url_for('auth.register') }}">Sign up</a>
+      {% endif %}
+    </div>
+  </nav>
+</header>

@@ -1,0 +1,48 @@
+{% extends "layouts/auth.html" %}
+{% from "macros/forms.html" import render_field, render_password, render_checkbox %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<h1 class="auth-title">Sign in to your account</h1>
+<p class="auth-subtitle">Choose how you use {{ app_name }}, then enter your email and password.</p>
+
+<form method="post" novalidate data-validate class="form">
+  {{ form.hidden_tag() }}
+  <fieldset class="role-picker">
+    <legend class="form-label">Sign in as</legend>
+    <div class="role-options">
+      {% for value, (label, description) in contexts.items() %}
+        <label class="role-option">
+          <input type="radio" name="{{ form.role.name }}" value="{{ value }}" {% if (form.role.data or 'student') == value %}checked{% endif %}
+                 aria-describedby="role-{{ value }}-desc">
+          <span class="role-option-body">
+            <span class="role-option-title">{{ icon({'student': 'graduation', 'expert': 'user', 'admin': 'settings'}[value], 18) }} {{ label }}
+              <span class="role-check" aria-hidden="true">{{ icon('check', 14) }}</span></span>
+            <span class="role-option-desc" id="role-{{ value }}-desc">{{ description }}</span>
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+    {% if form.role.errors %}<p class="form-error">{{ form.role.errors[0] }}</p>{% endif %}
+    <p class="form-help">Your account's role decides what you can access. Choosing an option never changes it.</p>
+  </fieldset>
+  {{ render_field(form.email, placeholder="you@example.com", autocomplete="email") }}
+  {{ render_password(form.password, autocomplete="current-password") }}
+  {{ render_checkbox(form.remember) }}
+  <button class="btn btn-primary btn-block btn-lg" type="submit" data-loading-text="Signing in…">Sign in</button>
+</form>
+
+<p class="auth-switch">Forgot your password? <a href="{{ url_for('main.contact') }}">Contact us</a> and an administrator will reset it.</p>
+<p class="auth-switch">New to {{ app_name }}? <a href="{{ url_for('auth.register') }}">Create a student account</a></p>
+
+{% if demo_accounts %}
+<div class="demo-box">
+  <p class="demo-title">{{ icon('info', 16) }} Development demo accounts</p>
+  <ul>
+    {% for u in demo_accounts %}
+      <li><button type="button" class="link-btn" data-fill-email="{{ u.email }}" data-fill-role="{{ u.role }}">{{ u.email }}</button><span class="badge badge-neutral">{{ u.role_label }}</span></li>
+    {% endfor %}
+  </ul>
+  <p class="demo-note">The shared demo password is listed in README.md. Shown only in development.</p>
+</div>
+{% endif %}
+{% endblock %}

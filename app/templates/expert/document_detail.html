@@ -1,0 +1,12 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb, badge %}
+{% from "macros/expert.html" import review_page with context %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Document reviews', url_for('expert.reviews')), (doc.title, None)]) }}{% endblock %}
+{% block page_title %}{{ doc.title }}{% endblock %}
+{% block page_subtitle %}{{ doc.category_label }} from {{ student.full_name }}{% endblock %}
+{% block content %}
+{{ review_page(doc, student, profile, history, preview,
+   {'student': url_for('expert.student_detail', student_id=student.id, tab='documents'), 'after': request.path,
+    'next': url_for('expert.document_detail', document_id=next_doc.id) if next_doc else None}, 'expert.document_review') }}
+{% endblock %}

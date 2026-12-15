@@ -1,0 +1,35 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/admin.html" import history_table %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block page_subtitle %}Changes apply immediately and are recorded in the audit log.{% endblock %}
+{% block content %}
+<div class="admin-edit">
+  <form class="dashboard-card form admin-form" method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for s in settings %}
+      <div class="form-group{% if errors.get(s.key) %} has-error{% endif %}">
+        {% if s.kind == 'bool' %}
+          <label class="checkbox" for="s-{{ s.key }}">
+            <input type="checkbox" id="s-{{ s.key }}" name="{{ s.key }}" value="1" {% if values[s.key] %}checked{% endif %}>
+            <span>{{ s.label }}</span>
+          </label>
+        {% else %}
+          <label class="form-label" for="s-{{ s.key }}">{{ s.label }}</label>
+          {% if s.kind == 'choice' %}
+            <select class="input select" id="s-{{ s.key }}" name="{{ s.key }}">{% for v, l in s.choices %}<option value="{{ v }}" {% if v == values[s.key] %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+          {% elif s.key == 'announcement' %}
+            <textarea class="input" id="s-{{ s.key }}" name="{{ s.key }}" rows="2" maxlength="300" aria-describedby="h-{{ s.key }}">{{ values[s.key] }}</textarea>
+          {% else %}
+            <input class="input" id="s-{{ s.key }}" name="{{ s.key }}" type="{{ 'email' if s.kind == 'email' else 'text' }}" value="{{ values[s.key] }}" aria-describedby="h-{{ s.key }}">
+          {% endif %}
+        {% endif %}
+        {% if s.help %}<p class="form-help" id="h-{{ s.key }}">{{ s.help }}</p>{% endif %}
+        {% if errors.get(s.key) %}<p class="form-error">{{ errors[s.key] }}</p>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>
+  </form>
+  <aside class="admin-side"><section class="dashboard-card"><h2 class="card-title">Recent changes</h2>{{ history_table(history) }}</section></aside>
+</div>
+{% endblock %}

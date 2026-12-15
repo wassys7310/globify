@@ -1,0 +1,13 @@
+# /etc/systemd/system/globify-daily.service  (run by globify-daily.timer)
+[Unit]
+Description=Globify daily jobs: reminders, exchange rates, database backup
+
+[Service]
+Type=oneshot
+User=globify
+WorkingDirectory=/srv/globify/app
+EnvironmentFile=/srv/globify/app/.env
+Environment=FLASK_APP=wsgi.py
+ExecStart=/srv/globify/app/venv/bin/flask send-reminders
+ExecStart=-/srv/globify/app/venv/bin/flask update-rates
+ExecStart=/srv/globify/app/deploy/backup.sh

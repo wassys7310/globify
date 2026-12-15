@@ -1,0 +1,17 @@
+# Runtime dependencies (development and production).
+# Upper bounds stop a future major release from changing behaviour without a test run.
+Flask>=3.1,<4
+Flask-SQLAlchemy>=3.1,<4
+SQLAlchemy>=2.0,<3
+Flask-Login>=0.6.3,<0.7
+Flask-WTF>=1.2,<2
+# WTForms 3.4 removes the (value, label) tuple and dict choices that the forms use (it already prints a
+# DeprecationWarning). Keep below 3.4 until the forms are moved to SelectChoice.
+WTForms>=3.1,<3.4
+Flask-Migrate>=4.0,<5
+email-validator>=2.1,<3
+python-dotenv>=1.0,<2
+# Time-zone database for appointment times (needed on Windows, harmless elsewhere)
+tzdata>=2024.1
+# Tests (kept here so `pip install -r requirements.txt` is enough on a development PC)
+pytest>=8.0

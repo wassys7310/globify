@@ -1,0 +1,164 @@
+{# Admin components: charts drawn with HTML/CSS (no chart library), each with a text alternative. #}
+{% from "macros/ui.html" import badge %}
+
+{% macro bar_list(rows, title, empty="No data yet.", unit="") %}
+  {% set max = (rows|map(attribute=1)|max) if rows else 0 %}
+  {% if rows and max %}
+    <ul class="bar-list" aria-label="{{ title }}">
+      {% for label, value in rows %}
+        <li>
+          <span class="bar-label" title="{{ label }}">{{ label }}</span>
+          <span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width: {{ ((value / max) * 100)|round(1) }}%"></span></span>
+          <span class="bar-value">{{ value }}{{ unit }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="card-text text-muted">{{ empty }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro column_chart(rows, title, prefix="Week of ") %}
+  {% set max = (rows|map(attribute=1)|max) if rows else 0 %}
+  <figure class="column-chart">
+    <div class="columns" style="grid-template-columns: repeat({{ rows|length }}, minmax(0, 1fr))" role="img" aria-label="{{ title }}: {% for l, v in rows %}{{ l }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
+      {% for label, value in rows %}
+        <div class="column" title="{{ prefix }}{{ label }}: {{ value }}">
+          <span class="column-value">{{ value if value else '' }}</span>
+          <span class="column-bar" style="height: {{ ((value / max) * 100)|round(1) if max else 0 }}%"></span>
+          <span class="column-label">{{ label }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <figcaption class="visually-hidden">{{ title }}</figcaption>
+  </figure>
+{% endmacro %}
+
+{% macro history_table(entries) %}
+  {% if entries %}
+    <ol class="timeline history">
+      {% for h in entries %}
+        <li>
+          <span class="timeline-text">
+            {% if h.field_name %}
+              <strong>{{ h.field_name|replace('_', ' ')|capitalize }}</strong>
+              <span class="history-change"><del>{{ (h.old_value or '∅')|truncate(80) }}</del> → <ins>{{ (h.new_value or '∅')|truncate(80) }}</ins></span>
+            {% else %}
+              {{ h.action.split('.')[-1]|capitalize }}{% if h.note %}: {{ h.note|truncate(80) }}{% endif %}
+            {% endif %}
+          </span>
+          <span class="timeline-meta">{{ h.user.full_name if h.user else 'System' }} · <time datetime="{{ h.created_at|iso_utc }}" title="{{ h.created_at|datetime }} UTC">{{ h.created_at|time_ago }}</time></span>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="card-text text-muted">No changes recorded yet.</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro filter_bar(endpoint, q, placeholder="Search") %}
+  <form class="toolbar" method="get" action="{{ url_for(endpoint) }}" role="search">
+    <label class="visually-hidden" for="admin-q">Search</label>
+    <input class="input input-sm" id="admin-q" type="search" name="q" value="{{ q }}" placeholder="{{ placeholder }}" maxlength="100">
+    {{ caller() if caller }}
+    <button class="btn btn-secondary btn-sm" type="submit">{{ icon('search', 14) }} Filter</button>
+    {% if request.args %}<a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint) }}">Clear</a>{% endif %}
+  </form>
+{% endmacro %}
+
+{% macro select_filter(name, label, choices, current, any_label) %}
+  <label class="visually-hidden" for="f-{{ name }}">{{ label }}</label>
+  <select class="input select input-sm" id="f-{{ name }}" name="{{ name }}" data-autosubmit>
+    <option value="">{{ any_label }}</option>
+    {% for value, text in choices %}<option value="{{ value }}" {% if value|string == current|string %}selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+{% endmacro %}
+
+{# Publish, unpublish and mark-outdated buttons of a sourced record whose resource has a status address. #}
+{% macro status_button(r, item, status, label) %}
+  <form method="post" action="{{ r.status_url(item) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ status }}"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="btn btn-ghost btn-sm" type="submit">{{ label }}<span class="visually-hidden">: {{ item.name }}</span></button></form>
+{% endmacro %}
+{% macro status_actions(r, item) %}
+  {% if item.record_status == 'active' and item.official_url %}{{ status_button(r, item, 'outdated', 'Mark outdated') }}{% endif %}
+  {% if item.record_status == 'inactive' %}{{ status_button(r, item, 'active', 'Publish') }}{% else %}{{ status_button(r, item, 'inactive', 'Unpublish') }}{% endif %}
+{% endmacro %}
+
+{# ---------------------------------------------------------------------------
+   Phase 4 components: KPI tiles, donut, meters, sortable headers, activity feed.
+   Every chart has a text alternative (a visible legend or table with the same numbers).
+   --------------------------------------------------------------------------- #}
+{% macro kpi(label, value, icon_name, href=None, sub=None, tone="blue") %}
+  {% set tag = 'a' if href else 'div' %}
+  <{{ tag }} class="kpi kpi-{{ tone }}" {% if href %}href="{{ href }}"{% endif %}>
+    <span class="kpi-icon" aria-hidden="true">{{ icon(icon_name, 20) }}</span>
+    <span class="kpi-label">{{ label }}</span>
+    <span class="kpi-value">{{ '{:,}'.format(value) if value is number else value }}</span>
+    {% if sub %}<span class="kpi-sub">{{ sub }}</span>{% endif %}
+  </{{ tag }}>
+{% endmacro %}
+
+{# rows: [(label, value)]; drawn as an SVG ring with a legend that carries the numbers. #}
+{% macro donut(rows, title, empty="No data yet.", center_label="total") %}
+  {% set total = rows|map(attribute=1)|sum %}
+  {% if total %}
+    <div class="donut-wrap">
+      <svg class="donut" viewBox="0 0 120 120" role="img" aria-label="{{ title }}: {% for l, v in rows if v %}{{ l }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}">
+        <circle class="donut-track" cx="60" cy="60" r="46"></circle>
+        {% set ns = namespace(offset=0) %}
+        {% for label, value in rows %}{% if value %}
+          {% set length = (value / total * 289.03)|round(2) %}
+          <circle class="donut-seg donut-seg-{{ loop.index }}" cx="60" cy="60" r="46"
+                  stroke-dasharray="{{ [length - 1.5, 0.5]|max }} {{ 289.03 - [length - 1.5, 0.5]|max }}"
+                  stroke-dashoffset="{{ (-ns.offset)|round(2) }}" transform="rotate(-90 60 60)"><title>{{ label }}: {{ value }}</title></circle>
+          {% set ns.offset = ns.offset + length %}
+        {% endif %}{% endfor %}
+        <text class="donut-total" x="60" y="60" text-anchor="middle" dominant-baseline="central">{{ total }}</text>
+        <text class="donut-caption" x="60" y="80" text-anchor="middle">{{ center_label }}</text>
+      </svg>
+      <ul class="donut-legend">
+        {% for label, value in rows %}
+          <li class="{{ 'is-zero' if not value else '' }}"><span class="legend-dot donut-seg-{{ loop.index }}" aria-hidden="true"></span><span class="legend-label">{{ label }}</span><span class="legend-value">{{ value }}</span><span class="legend-pct">{{ ((value / total) * 100)|round|int }}%</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <p class="card-text text-muted">{{ empty }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro meter(percent, label=None) %}
+  {% set tone = 'success' if percent >= 100 else ('info' if percent >= 60 else ('warning' if percent >= 30 else 'danger')) %}
+  <span class="meter meter-{{ tone }}"{% if label %} title="{{ label }}"{% endif %}><span class="meter-track" aria-hidden="true"><span class="meter-fill" style="width:{{ percent }}%"></span></span><span class="meter-value">{{ percent }}%</span>{% if label %}<span class="visually-hidden"> {{ label }}</span>{% endif %}</span>
+{% endmacro %}
+
+{# A column header that sorts the server-side list. `current` is the active ?sort= value. #}
+{% macro sort_header(label, key, current, endpoint) %}
+  {% set active = current.lstrip('-') == key %}
+  {% set desc = current.startswith('-') %}
+  {% set args = request.args.to_dict() %}{% set _ = args.pop('page', None) %}{% set _ = args.update({'sort': ('-' ~ key) if active and not desc else key}) %}
+  <th scope="col" aria-sort="{{ ('descending' if desc else 'ascending') if active else 'none' }}">
+    <a class="sort-link{% if active %} is-active{% endif %}" href="{{ url_for(endpoint, **args) }}">{{ label }}<span class="sort-icon" aria-hidden="true">{{ icon('chevron-down', 12) if active and desc else (icon('chevron-down', 12, 'flip') if active else icon('chevron-down', 12, 'idle')) }}</span><span class="visually-hidden">{{ ', sorted descending' if active and desc else (', sorted ascending' if active else ', sort') }}</span></a>
+  </th>
+{% endmacro %}
+
+{% macro activity_feed(items, empty="No activity yet.", link_people=True) %}
+  {% if items %}
+    <ol class="feed">
+      {% for item in items %}{% set log = item.log %}
+        <li class="feed-item">
+          <span class="feed-icon" aria-hidden="true">{{ icon(item.icon, 14) }}</span>
+          <span class="feed-body">
+            <span class="feed-text"><strong>{{ log.user.full_name if log.user else 'System' }}</strong> {{ item.text }}{% if log.note and not log.action.startswith('auth.') and log.action not in ('note.create', 'note.delete', 'user.password_reset', 'contact.create') %}<span class="feed-note">{{ log.note|truncate(70) }}</span>{% endif %}</span>
+            <time class="feed-time" datetime="{{ log.created_at|iso_utc }}" title="{{ log.created_at|datetime }} UTC">{{ log.created_at|time_ago }}</time>
+          </span>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="card-text text-muted">{{ empty }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro section_head(title, id, action_label=None, action_href=None, meta=None) %}
+  <div class="card-head"><h2 id="{{ id }}" class="card-title">{{ title }}</h2>{% if meta %}<span class="text-sm text-muted">{{ meta }}</span>{% endif %}{% if action_label %}<a class="btn btn-ghost btn-sm" href="{{ action_href }}">{{ action_label }} {{ icon('arrow-right', 14) }}</a>{% endif %}</div>
+{% endmacro %}

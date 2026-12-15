@@ -1,0 +1,28 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% set heading = 'Edit scholarship' if award.id else 'Record a scholarship' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Budget planner', url_for('student.budget')), (heading, None)]) }}{% endblock %}
+{% block page_title %}{{ heading }}{% endblock %}
+{% block page_subtitle %}Copy the figures from your award letter. Only scholarships marked as awarded reduce your costs.{% endblock %}
+{% block content %}
+<form class="dashboard-card form" method="post" novalidate data-validate>
+  {{ form.hidden_tag() }}
+  {% if form.errors %}<div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please fix the highlighted fields.</strong></div></div>{% endif %}
+  <fieldset class="form-section"><legend class="form-legend">Scholarship</legend>
+    {{ render_field(form.scholarship_id) }}
+    {{ render_field(form.title) }}
+    <div class="form-row">{{ render_field(form.country_id) }}{{ render_field(form.university_id) }}</div>
+    <div class="form-row">{{ render_field(form.status) }}{{ render_field(form.awarded_on, type="date", help="Needed for awarded scholarships.") }}</div>
+  </fieldset>
+  <fieldset class="form-section"><legend class="form-legend">What it pays</legend>
+    <div class="form-row">{{ render_field(form.currency) }}{{ render_field(form.covers_months, type="number", inputmode="numeric", help="Leave empty if it covers the whole course.") }}</div>
+    <div class="form-row">{{ render_field(form.tuition_percent, type="number", step="any", inputmode="decimal", help="100 for a full tuition waiver, less for a partial one.") }}
+      {{ render_field(form.tuition_amount, type="number", step="any", inputmode="decimal") }}</div>
+    <div class="form-row">{{ render_field(form.grant_amount, type="number", step="any", inputmode="decimal") }}{{ render_field(form.grant_period) }}</div>
+    {{ render_field(form.stipend_monthly, type="number", step="any", inputmode="decimal", help="Used for living and other costs, not for tuition.") }}
+  </fieldset>
+  <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('student.budget') }}">Cancel</a><button class="btn btn-primary" type="submit">Save scholarship</button></div>
+</form>
+{% endblock %}

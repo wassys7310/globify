@@ -1,0 +1,144 @@
+{# Visa Center components. Import with context (they use url_for, icon and csrf_token). #}
+{% from "macros/ui.html" import badge %}
+{% from "macros/catalog.html" import external_link %}
+
+{% macro subnav(current, case=None) %}
+  {% set q = case.id if case else None %}
+  {% set links = [('visa', 'Overview', url_for('student.visa', case=q)), ('visa_requirements', 'Requirements', url_for('student.visa_requirements', case=q))]
+     + ([('visa_documents', 'Documents', url_for('student.visa_documents', case_id=case.id)), ('visa_case', 'Tracker', url_for('student.visa_case', case_id=case.id))] if case else [])
+     + [('visa_interview', 'Interview', url_for('student.visa_interview', case=q))] %}
+  <nav class="tabs" aria-label="Visa Center">
+    {% for key, label, href in links %}
+      <a class="tab{% if key == current %} is-active{% endif %}" href="{{ href }}" {% if key == current %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endmacro %}
+
+{# Links to the student's other applications, on the same page. #}
+{% macro case_switch(cases, case, tab) %}
+  {% if cases|length > 1 %}
+    <nav class="visa-cases" aria-label="Your visa applications">
+      {% for c in cases %}
+        <a class="visa-case-link{% if case and c.id == case.id %} is-active{% endif %}" {% if case and c.id == case.id %}aria-current="true"{% endif %}
+           href="{{ url_for('student.' ~ tab, case_id=c.id) if tab in ('visa_case', 'visa_documents') else url_for('student.' ~ tab, case=c.id) }}">{{ c.country.name }} <span>{{ c.status_label }}</span></a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+{% endmacro %}
+
+{# Trust state of one record: icon and text together, never colour alone. #}
+{% macro trust(record) -%}
+  {% if record.trust == 'verified' %}<span class="source-flag is-verified">{{ icon('shield', 13) }} Verified</span>
+  {%- elif record.trust == 'review' %}<span class="visa-flag is-review">{{ icon('clock', 13) }} Verified, check due</span>
+  {%- elif record.trust == 'outdated' %}<span class="visa-flag is-outdated">{{ icon('alert', 13) }} Outdated</span>
+  {%- else %}<span class="visa-flag">{{ icon('info', 13) }} Awaiting verification</span>{% endif %}
+{%- endmacro %}
+
+{# `record` is a visa record, or a planner cost figure (which has no trust state of its own). #}
+{% macro source(record) %}
+  <p class="visa-source">{% if record.trust is defined %}{{ trust(record) }}{% elif record.is_verified %}<span class="source-flag is-verified">{{ icon('shield', 13) }} Verified</span>{% else %}<span class="visa-flag">{{ icon('info', 13) }} Awaiting verification</span>{% endif %}
+    <span>Source: {% if record.official_url|safe_url %}{{ external_link(record.official_url, record.source_label) }}{% else %}not recorded{% endif %}</span>
+    <span>{{ 'Last verified ' ~ record.last_verified|date if record.is_verified else 'Not yet checked by an administrator' }}</span></p>
+{% endmacro %}
+
+{% macro amount(value, currency) -%}
+  {{ currency }} {{ ('{:,.2f}'.format(value|float)).replace('.00', '') }}
+{%- endmacro %}
+
+{# One recorded statement. The text of an outdated record is not shown. #}
+{% macro rule(r) %}
+  <li class="visa-rule">
+    <h4>{{ r.title }}</h4>
+    {% if r.is_outdated %}<p>This information is marked as outdated and is being checked again. Use the official page.</p>
+    {% else %}
+      {% if r.amount is not none %}<p class="visa-amount">{{ amount(r.amount, r.currency) }}</p>{% endif %}
+      {% if r.detail %}<p class="visa-text">{{ r.detail }}</p>{% endif %}
+    {% endif %}
+    <p class="visa-scope">{{ icon('users', 13) }} {{ r.applies_to }}</p>
+    {{ source(r) }}
+  </li>
+{% endmacro %}
+
+{% macro not_recorded(text) %}<p class="visa-none">{{ icon('info', 15) }} <span>{{ text }}</span></p>{% endmacro %}
+
+{% macro links(rows) %}
+  {% if rows %}<ul class="visa-links">{% for label, url in rows %}<li>{{ external_link(url, label) }}<span class="text-muted text-sm">{{ url|url_host }}</span></li>{% endfor %}</ul>
+  {% else %}{{ not_recorded('No official link is recorded for this destination yet. Look for the website of its immigration authority or embassy.') }}{% endif %}
+{% endmacro %}
+
+{% macro change_warning() %}
+  <p class="visa-warning" role="note">{{ icon('alert', 15) }} <span>Visa rules, fees and processing times can change. Always confirm them with the embassy, consulate or immigration authority before you apply or pay. Globify does not decide or predict visa outcomes.</span></p>
+{% endmacro %}
+
+{# Why there is nothing (or only a statement) to show for the selection. #}
+{% macro state_notice(guide, endpoint='student.visa_requirements') %}
+  {% set who = guide.nationality.demonym if guide.nationality else '' %}
+  {% set where = guide.country.name_in_sentence %}
+  {% if guide.state == 'no_nationality' %}
+    <div class="alert alert-info">{{ icon('info') }}<div><strong>Choose your nationality to see requirements.</strong><p>Visa requirements depend on nationality, so nothing is shown until you choose one.</p></div></div>
+  {% elif guide.state == 'own_country' %}
+    <div class="alert alert-info">{{ icon('info') }}<div><strong>{{ guide.country.name }} is the country of your nationality.</strong><p>A student visa does not apply to a country's own nationals.</p></div></div>
+  {% elif guide.state == 'no_categories' %}
+    <div class="alert alert-warning">{{ icon('alert') }}<div><strong>No visa requirements are recorded for {{ where }} yet.</strong><p>We do not guess them. Use the official links on this page. You can still track your application and dates here.</p></div></div>
+  {% elif guide.state == 'choose_category' %}
+    <div class="alert alert-info">{{ icon('info') }}<div><strong>Choose a visa category.</strong><p>More than one category is recorded for {{ where }}, or none of them fits the study level you chose.</p>
+      <ul class="visa-options">{% for c in guide.categories %}<li><a href="{{ url_for(endpoint, country=guide.country.id, nationality=guide.nationality.id, category=c.id) }}">{{ c.name }}</a>{% if c.level_list %} <span class="text-sm">({{ c.level_list|join(', ') }})</span>{% endif %}</li>{% endfor %}</ul></div></div>
+  {% elif guide.state == 'no_route' %}
+    <div class="alert alert-warning">{{ icon('alert') }}<div><strong>No requirements are recorded for {{ who }} nationals for this visa yet.</strong><p>{{ guide.category.name }} information may exist for other nationalities, but the rules can be different for you, so it is not shown. Use the official links on this page.</p></div></div>
+  {% elif guide.state == 'route_outdated' %}
+    <div class="alert alert-warning">{{ icon('alert') }}<div><strong>This information is being checked again.</strong><p>The requirements recorded for {{ who }} nationals are marked as outdated, so they are not shown. Use the official links on this page.</p></div></div>
+  {% elif guide.state == 'not_needed' %}
+    <div class="alert alert-info">{{ icon('info') }}<div><strong>{{ guide.category.name }}: not required for {{ who }} nationals, according to the recorded source.</strong>{% if guide.route.summary %}<p class="visa-text">{{ guide.route.summary }}</p>{% endif %}{{ source(guide.route) }}</div></div>
+  {% endif %}
+{% endmacro %}
+
+{% macro trust_summary(guide) %}
+  {% set n = guide.trust_counts %}{% set total = guide.records|length %}
+  <p class="visa-trust" role="note">{{ icon('shield', 16) }} <span>
+    {% if n.verified + n.review == 0 %}<strong>Awaiting verification.</strong> None of these {{ total }} records has been checked by an administrator against its official source yet. Compare everything with the official page.
+    {% else %}<strong>{{ n.verified + n.review }} of {{ total }} records verified.</strong>{% if n.unverified %} {{ n.unverified }} awaiting verification.{% endif %}{% if n.review %} {{ n.review }} due for another check.{% endif %}{% if n.outdated %} {{ n.outdated }} outdated.{% endif %}{% endif %}</span></p>
+{% endmacro %}
+
+{# The official minimum and the estimated living expenses are separate boxes from separate records. #}
+{% macro finance(f) %}
+  <div class="visa-money">
+    <section aria-labelledby="money-official">
+      <h3 id="money-official">Official minimum for financial proof</h3>
+      {% if f.minimum %}
+        <p class="visa-amount">{{ amount(f.amount, f.currency) }} <span>{{ f.period_label }}</span></p>
+        {% if f.note %}<p class="visa-text">{{ f.note }}</p>{% endif %}
+        {{ source(f.minimum) }}
+      {% else %}{{ not_recorded('No official amount is recorded. Check the official page.') }}{% endif %}
+    </section>
+    <section aria-labelledby="money-living">
+      <h3 id="money-living">Estimated living expenses</h3>
+      {% if f.estimate is not none %}
+        <p class="visa-amount">{{ amount(f.estimate, f.estimate_currency) }} <span>per month</span></p>
+        <p class="visa-text">{{ f.estimate_source }}. {% if f.estimate_verified is none %}These are your own figures.{% elif f.estimate_verified %}Verified.{% else %}Awaiting verification.{% endif %}{% if f.estimate_url %} {{ external_link(f.estimate_url) }}{% endif %}</p>
+      {% else %}{{ not_recorded('No estimate yet. Save a plan with your own living costs in the budget planner to see it here.') }}{% endif %}
+      <p class="card-footnote">A planning estimate. It does not replace the official minimum.</p>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('main.cost_calculator') }}">{{ icon('calculator', 15) }} Cost and budget planner</a>
+    </section>
+  </div>
+  {% if f.rule and f.rule.is_outdated %}{{ not_recorded('The financial rule is marked as outdated and is being checked again.') }}
+  {% elif f.rule %}
+    {% if f.rule.evidence_list %}<h3>Accepted types of evidence</h3><ul class="visa-bullets">{% for e in f.rule.evidence_list %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    {% if f.rule.tuition_rule %}<h3>Tuition fees</h3><p class="visa-text">{{ f.rule.tuition_rule }}</p>{% endif %}
+    {% if f.rule.scholarship_rule %}<h3>Scholarships</h3><p class="visa-text">{{ f.rule.scholarship_rule }}</p>{% endif %}
+    <p class="visa-scope">{{ icon('users', 13) }} {{ f.rule.applies_to }}</p>
+    {{ source(f.rule) }}
+  {% else %}{{ not_recorded('Accepted evidence, tuition and scholarship rules are not recorded. Check the official page.') }}{% endif %}
+  {% if f.awards %}<h3>Your scholarships</h3><ul class="visa-bullets">{% for a in f.awards %}<li>{{ a.title }}: {{ 'awarded' if a.status == 'awarded' else 'no decision yet' }}</li>{% endfor %}</ul>
+    <p class="card-footnote">From your own records in the budget planner. The authority decides whether an award counts as financial proof.</p>{% endif %}
+{% endmacro %}
+
+{% macro stepper(stages) %}
+  <ol class="status-stepper visa-stepper" aria-label="Application stages">
+    {% for status, label, state in stages %}
+      <li class="is-{{ state }}"{% if state == 'current' %} aria-current="step"{% endif %}>
+        <span class="status-dot" aria-hidden="true">{% if state == 'done' %}{{ icon('check', 12) }}{% endif %}</span>
+        <span class="status-label">{{ label }}{% if state == 'done' %}<span class="visually-hidden"> (done)</span>{% endif %}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% endmacro %}

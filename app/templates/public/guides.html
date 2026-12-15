@@ -1,0 +1,42 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% from "macros/ui.html" import pagination, empty_state, badge %}
+{% block title %}Guides{% endblock %}
+{% block meta_description %}Practical guides on choosing a country, preparing documents, scholarships, English tests and student life.{% endblock %}
+{% block content %}
+{% call page_header("Guides", "Practical, plain-language guides for each stage of studying abroad.", [("Home", url_for('main.index')), ("Guides", None)]) %}
+  <form class="inline-search" method="get" action="{{ url_for('main.guides') }}" role="search">
+    {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+    <label class="visually-hidden" for="guide-q">Search guides</label>
+    <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 18) }}</span>
+    <input class="input" type="search" id="guide-q" name="q" value="{{ q }}" placeholder="Search guides" maxlength="100">
+    <button class="btn btn-primary" type="submit">Search</button>
+  </form>
+  {% if categories %}
+  <nav class="chip-row" aria-label="Guide categories">
+    <a class="chip{% if not category %} is-active{% endif %}" href="{{ url_for('main.guides', q=q or None) }}">All</a>
+    {% for c in categories %}<a class="chip{% if c == category %} is-active{% endif %}" href="{{ url_for('main.guides', category=c, q=q or None) }}" {% if c == category %}aria-current="true"{% endif %}>{{ c }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+{% endcall %}
+
+<section class="section-tight">
+  <div class="container">
+    {% if page.items %}
+      <div class="results-grid">
+        {% for a in page.items %}
+          <article class="entity-card article-card">
+            <span class="entity-kicker">{{ a.category }}</span>
+            <h2 class="entity-title"><a class="stretched" href="{{ url_for('main.guide', slug=a.slug) }}">{{ a.title }}</a></h2>
+            {% if a.summary %}<p class="entity-text clamp-3">{{ a.summary }}</p>{% endif %}
+            <span class="entity-meta"><span>{{ icon('clock', 15) }} {{ a.reading_minutes or 3 }} min read</span>{% if a.published_at %}<span>{{ a.published_at|date }}</span>{% endif %}</span>
+          </article>
+        {% endfor %}
+      </div>
+      {{ pagination(page, 'main.guides') }}
+    {% else %}
+      <div class="card">{{ empty_state('No guides found', 'Try another search term or category.', 'newspaper', 'View all guides', url_for('main.guides')) }}</div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

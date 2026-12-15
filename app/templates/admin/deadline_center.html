@@ -1,0 +1,73 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, badge %}
+{% from "macros/admin.html" import select_filter with context %}
+{% from "macros/catalog.html" import external_link %}
+{% block title %}Deadline Center{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/deadlines.css') }}">{% endblock %}
+{% block page_title %}Deadline Center{% endblock %}
+{% block page_subtitle %}Every official date for universities, programs and scholarships. Students see only verified, active records.{% endblock %}
+{% block page_actions %}{% for r in resources %}<a class="btn btn-secondary" href="{{ url_for(r.endpoint('new')) }}">{{ icon('plus', 16) }} {{ r.singular|capitalize }}</a>{% endfor %}{% endblock %}
+{% macro action(source, item, status, label) %}
+  <form method="post" action="{{ url_for('admin.deadline_status', source=source, item_id=item.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="{{ status }}">
+    <input type="hidden" name="next" value="{{ request.full_path }}">
+    <button class="btn btn-ghost btn-sm" type="submit">{{ label }}<span class="visually-hidden">: {{ item.name }}</span></button></form>
+{% endmacro %}
+{% block content %}
+<nav class="tabs" aria-label="Deadline records">
+  {% for key, label in views.items() %}
+    <a class="tab{% if key == view %} is-active{% endif %}" href="{{ url_for('admin.deadline_center', view=key) }}" {% if key == view %}aria-current="page"{% endif %}>{{ label }} <span class="tab-count">{{ counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+<form class="toolbar" method="get" action="{{ url_for('admin.deadline_center') }}" role="search">
+  <input type="hidden" name="view" value="{{ view }}">
+  <label class="visually-hidden" for="admin-q">Search</label>
+  <input class="input input-sm" id="admin-q" type="search" name="q" value="{{ q }}" placeholder="Search name, title or intake" maxlength="100">
+  {{ select_filter('source', 'Belongs to', sources.items(), source, 'Any kind') }}
+  <button class="btn btn-secondary btn-sm" type="submit">{{ icon('search', 14) }} Filter</button>
+  {% if q or source %}<a class="btn btn-ghost btn-sm" href="{{ url_for('admin.deadline_center', view=view) }}">Clear</a>{% endif %}
+</form>
+{% if counts.expired %}
+  <div class="alert alert-info">{{ icon('info') }}<div><strong>{{ counts.expired }} active record{{ ' has' if counts.expired == 1 else 's have' }} a date that has passed.</strong>
+    <p>Disabling keeps the record and its history but hides it from students.</p>
+    <form method="post" action="{{ url_for('admin.deadline_disable_expired') }}" data-confirm="Disable {{ counts.expired }} expired record{{ '' if counts.expired == 1 else 's' }}? They stay in the list as inactive." data-confirm-title="Disable expired records?" data-confirm-label="Disable">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-secondary btn-sm" type="submit">Disable all expired</button></form></div></div>
+{% endif %}
+<section class="dashboard-card" aria-label="{{ views[view] }} records">
+  {% if rows %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Deadline records">
+    <table class="table dl-table">
+      <thead><tr><th scope="col">Deadline</th><th scope="col">Date</th><th scope="col">Verification</th><th scope="col">Status</th><th scope="col">Source</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for source_key, r, item in rows %}
+          {% set past = item.deadline < yesterday %}
+          <tr>
+            <td class="cell-main"><a href="{{ url_for(r.endpoint('edit'), item_id=item.id) }}">{{ item.name }}</a><br>
+              <span class="text-muted text-sm">{{ sources[source_key] }} · {{ item.heading }}{{ ' · ' ~ item.applicant_group if item.applicant_group }}</span></td>
+            <td>{{ item.deadline|date }}{% if item.timezone %}<br><span class="text-muted text-sm">{{ item.timezone }}</span>{% endif %}</td>
+            <td>{% if item.is_verified %}{{ badge('Check again' if item.is_stale else 'Verified', 'warning' if item.is_stale else 'success') }}<br><span class="text-muted text-sm">{{ item.last_verified|date }}</span>
+              {%- else %}{{ badge('Not verified', 'warning') }}{% endif %}</td>
+            <td>{{ badge('Passed', 'neutral') if past and item.record_status == 'active' else badge(item.status_label, {'active': 'success', 'outdated': 'warning'}.get(item.record_status, 'neutral')) }}</td>
+            <td>{% if item.official_url|safe_url %}{{ external_link(item.official_url) }}{% else %}<span class="text-muted">Missing</span>{% endif %}</td>
+            <td class="cell-actions">
+              {% if item.record_status != 'inactive' and not past and item.official_url %}
+                <form method="post" action="{{ url_for(r.endpoint('verify'), item_id=item.id) }}" data-confirm="Confirm that you checked the official page today and it states {{ item.deadline|date }}." data-confirm-title="Mark as verified?" data-confirm-label="Mark as verified">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">Verify<span class="visually-hidden">: {{ item.name }}</span></button></form>
+              {% endif %}
+              {% if item.record_status == 'active' and not past %}{{ action(source_key, item, 'outdated', 'Mark outdated') }}{% endif %}
+              {% if item.record_status != 'inactive' %}{{ action(source_key, item, 'inactive', 'Disable') }}
+              {% elif not past %}{{ action(source_key, item, 'active', 'Reactivate') }}{% endif %}
+              <a class="icon-btn" href="{{ url_for(r.endpoint('edit'), item_id=item.id) }}" aria-label="Edit {{ item.name }}" title="Edit">{{ icon('edit', 16) }}</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, 'admin.deadline_center') }}
+  {% else %}
+    {{ empty_state('No records here', 'Add dates from the official pages with the buttons above.' if view == 'current' and not q else None, 'calendar') }}
+  {% endif %}
+</section>
+{% endblock %}

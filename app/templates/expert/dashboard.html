@@ -1,0 +1,187 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import stat_card, progress_bar, empty_state, badge, local_time %}
+{% from "macros/expert.html" import request_actions, student_link with context %}
+{% from "macros/admin.html" import kpi, activity_feed, section_head %}
+{% block title %}Expert dashboard{% endblock %}
+{% block page_header %}{% endblock %}
+{% block content %}
+{% set todo = stats.pending_reviews + stats.requests + attention.overdue_tasks|length %}
+<section class="ws-hero ws-hero-expert" aria-labelledby="ws-hero-title">
+  <div class="ws-hero-text">
+    <p class="ws-eyebrow">{{ icon('compass', 14) }} Expert workspace</p>
+    <h1 id="ws-hero-title" class="ws-title">Good to see you, {{ current_user.first_name }}</h1>
+    <p class="ws-sub">{% if stats.students %}You support {{ stats.students }} student{{ '' if stats.students == 1 else 's' }}. {% endif %}{% if todo %}{{ todo }} thing{{ '' if todo == 1 else 's' }} need{{ 's' if todo == 1 else '' }} you today.{% else %}Nothing is waiting for you right now.{% endif %}</p>
+  </div>
+  <div class="ws-hero-side">
+    <p class="ws-attn-title">Your queue</p>
+    <ul class="ws-attn">
+      <li><a href="{{ url_for('expert.reviews') }}">{{ icon('folder', 14) }}<strong>{{ stats.pending_reviews }}</strong> document{{ '' if stats.pending_reviews == 1 else 's' }} to review</a></li>
+      <li><a href="{{ url_for('expert.appointments') }}">{{ icon('calendar', 14) }}<strong>{{ stats.requests }}</strong> appointment request{{ '' if stats.requests == 1 else 's' }}</a></li>
+      <li><a href="{{ url_for('expert.tasks', show='overdue') }}">{{ icon('check-square', 14) }}<strong>{{ attention.overdue_tasks|length }}</strong> overdue task{{ '' if attention.overdue_tasks|length == 1 else 's' }}</a></li>
+    </ul>
+  </div>
+</section>
+
+<div class="kpi-grid" role="list" aria-label="Key figures">
+  <div role="listitem">{{ kpi('Assigned students', stats.students, 'users', url_for('expert.students'), None, 'teal') }}</div>
+  <div role="listitem">{{ kpi('Active applications', stats.active_applications, 'clipboard', url_for('expert.applications'), None, 'blue') }}</div>
+  <div role="listitem">{{ kpi('Documents to review', stats.pending_reviews, 'file-check', url_for('expert.reviews'), None, 'rose' if stats.pending_reviews else 'teal') }}</div>
+  <div role="listitem">{{ kpi('Appointment requests', stats.requests, 'calendar', url_for('expert.appointments'), None, 'amber' if stats.requests else 'violet') }}</div>
+  <div role="listitem">{{ kpi('Unread messages', stats.unread_messages, 'message', url_for('expert.messages'), None, 'blue') }}</div>
+</div>
+
+<div class="dashboard-grid">
+  <section class="dashboard-card span-2" aria-labelledby="req-title">
+    <div class="card-head"><h2 id="req-title" class="card-title">Appointment requests</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('expert.appointments') }}">All appointments</a></div>
+    {% if attention.requests %}
+      <ul class="attn-list">
+        {% for a in attention.requests[:4] %}
+          <li class="attn-row">
+            <div class="attn-main">
+              <span class="list-title">{{ a.consultation_type }} · {{ a.duration_minutes }} min</span>
+              <span class="list-meta">{{ student_link(a.student) }} · {{ local_time(a.scheduled_at) }}</span>
+              {% if a.student_notes %}<p class="attn-note">"{{ a.student_notes }}"</p>{% endif %}
+            </div>
+            {{ request_actions(a, url_for('expert.dashboard')) }}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No requests waiting.', 'New appointment requests from your students appear here.', 'calendar') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="next-title">
+    <div class="card-head"><h2 id="next-title" class="card-title">Upcoming consultations</h2></div>
+    {% if upcoming %}
+      <ul class="list">
+        {% for a in upcoming %}
+          <li class="list-row"><span class="list-icon">{{ icon('calendar', 16) }}</span>
+            <span class="list-body"><span class="list-title">{{ a.student.full_name }}</span><span class="list-meta">{{ a.consultation_type }} · {{ local_time(a.scheduled_at) }}</span></span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('Nothing scheduled.', None, 'calendar') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="doc-title">
+    <div class="card-head"><h2 id="doc-title" class="card-title">Documents to review</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('expert.reviews') }}">Review</a></div>
+    {% if attention.documents %}
+      <ul class="list">
+        {% for d in attention.documents[:5] %}
+          <li class="list-row"><span class="list-icon">{{ icon('file', 16) }}</span>
+            <span class="list-body"><a class="list-title" href="{{ url_for('expert.reviews') }}#doc-{{ d.id }}">{{ d.title }}</a><span class="list-meta">{{ d.student.full_name }} · {{ d.uploaded_at|time_ago }}</span></span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('All caught up.', 'New uploads from your students appear here.', 'folder') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="tgt-title">
+    <div class="card-head"><h2 id="tgt-title" class="card-title">Target dates in the next 14 days</h2></div>
+    {% if attention.targets %}
+      <ul class="list">
+        {% for a in attention.targets %}
+          {% set d = (a.personal_deadline - today).days %}
+          <li class="list-row"><span class="list-body"><span class="list-title">{{ a.program.name }}</span><span class="list-meta">{{ a.student.full_name }} · {{ a.status_label }}</span></span>
+            <span class="list-aside {{ 'text-danger' if d < 0 else '' }}">{{ (-d ~ ' days overdue') if d < 0 else ('today' if d == 0 else d ~ ' days') }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No target dates soon.', 'Unsubmitted applications with a target date in the next two weeks appear here.', 'clock') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="ovd-title">
+    <div class="card-head"><h2 id="ovd-title" class="card-title">Overdue tasks</h2><a class="btn btn-ghost btn-sm" href="{{ url_for('expert.tasks', show='overdue') }}">View</a></div>
+    {% if attention.overdue_tasks %}
+      <ul class="list">
+        {% for t in attention.overdue_tasks[:5] %}
+          <li class="list-row"><span class="list-body"><span class="list-title">{{ t.title }}</span><span class="list-meta">{{ t.student.full_name }} · due {{ t.due_date|date }}</span></span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No overdue tasks.', None, 'check-square') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="dl-title">
+    {{ section_head('Important deadlines', 'dl-title', None, None, 'Next 30 days') }}
+    {% if deadlines %}
+      <ul class="list">
+        {% for d in deadlines %}{% set days = (d.date - today).days %}
+          <li class="list-row"><span class="date-tile" aria-hidden="true"><strong>{{ d.date.strftime('%d') }}</strong>{{ d.date.strftime('%b') }}</span>
+            <span class="list-body"><span class="list-title">{{ d.title }}</span><span class="list-meta">{{ d.student.full_name }} · {{ d.kind }}{% if d.verified %} · verified{% endif %}</span></span>
+            <span class="list-aside">{{ 'today' if days == 0 else ('in ' ~ days ~ ' day' ~ ('' if days == 1 else 's')) }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No deadlines in the next 30 days.', 'Target dates your students set, and verified official deadlines for their programs, appear here.', 'clock') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="pt-title">
+    {{ section_head('Pending tasks', 'pt-title', 'All tasks', url_for('expert.tasks')) }}
+    {% if tasks %}
+      <ul class="list">
+        {% for t in tasks %}
+          <li class="list-row"><span class="list-icon">{{ icon('check-square', 14) }}</span><span class="list-body"><span class="list-title">{{ t.title }}</span><span class="list-meta">{{ t.student.full_name }}{% if t.due_date %} · due {{ t.due_date|date }}{% endif %}</span></span>{{ badge(t.priority_label, t.priority_tone) }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No open tasks.', 'Tasks you or your students create appear here.', 'check-square') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card" aria-labelledby="pp-title">
+    {{ section_head('Application progress', 'pp-title', 'Applications', url_for('expert.applications')) }}
+    {% if pipeline %}
+      {% set top = pipeline|map(attribute=2)|max %}
+      <ul class="bar-list" aria-label="Your students' applications by status">
+        {% for label, tone, n in pipeline %}
+          <li><span class="bar-label">{{ label }}</span><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-{{ tone }}" style="width: {{ ((n / top) * 100)|round(1) }}%"></span></span><span class="bar-value">{{ n }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ empty_state('No applications yet.', 'Applications your students track appear here by status.', 'clipboard') }}
+    {% endif %}
+  </section>
+
+  <section class="dashboard-card span-2" aria-labelledby="ra-title">
+    {{ section_head('Recent student activity', 'ra-title') }}
+    {{ activity_feed(activity, 'Uploads, application changes and requests from your students appear here.') }}
+  </section>
+</div>
+
+<section class="dashboard-card" aria-labelledby="stu-title">
+  <div class="card-head">
+    <h2 id="stu-title" class="card-title">Assigned students</h2>
+    <label class="visually-hidden" for="student-filter">Filter students</label>
+    <input class="input input-sm table-filter" id="student-filter" type="search" placeholder="Filter by name or country" data-table-filter="#students-table">
+  </div>
+  {% if students %}
+  <div class="table-wrap">
+    <table class="table" id="students-table">
+      <thead><tr><th scope="col">Student</th><th scope="col">Education</th><th scope="col">GPA</th><th scope="col">Target countries</th><th scope="col">Latest application</th><th scope="col">Profile</th></tr></thead>
+      <tbody>
+        {% for s in students %}{% set p = s.student_profile %}{% set info = summary[s.id] %}
+          <tr>
+            <td>{{ student_link(s) }}</td>
+            <td>{{ p.current_education or '—' }}</td>
+            <td>{{ p.gpa_display or '—' }}</td>
+            <td>{{ p.preferred_country_list|join(', ') or '—' }}</td>
+            <td>{% if info.latest %}{{ badge(info.latest.status_label, info.latest.status_tone) }}{% else %}<span class="text-muted">None yet</span>{% endif %}</td>
+            <td class="cell-progress">{{ progress_bar(p.completion_percentage(), 'Profile completion', 'sm') }}<span class="text-sm">{{ p.completion_percentage() }}%</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="table-empty" hidden>No students match that filter.</p>
+  {% else %}
+    {{ empty_state('No students assigned yet.', 'Students appear here once an administrator assigns them to you.', 'users') }}
+  {% endif %}
+</section>
+{% endblock %}

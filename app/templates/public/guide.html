@@ -1,0 +1,58 @@
+{% extends "layouts/public.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% block title %}{{ article.title }}{% endblock %}
+{% block meta_description %}{{ article.summary or article.title }}{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div class="container container-narrow">
+    {{ breadcrumb([("Home", url_for('main.index')), ("Guides", url_for('main.guides')), (article.title, None)]) }}
+    <a class="page-kicker" href="{{ url_for('main.guides', category=article.category) }}">{{ article.category }}</a>
+    <h1 class="page-title">{{ article.title }}</h1>
+    {% if article.summary %}<p class="page-lead">{{ article.summary }}</p>{% endif %}
+    <p class="article-meta">
+      <span>{{ icon('clock', 15) }} {{ minutes }} min read</span>
+      {% if article.published_at %}<span>Published {{ article.published_at|date }}</span>{% endif %}
+      {% if article.updated_at and article.published_at and article.updated_at.date() > article.published_at.date() %}<span>Updated {{ article.updated_at|date }}</span>{% endif %}
+    </p>
+  </div>
+</section>
+
+<section class="section-tight">
+  <div class="container article-layout">
+    <article class="prose">
+      {{ body_html }}
+      <aside class="prose-note prose-disclaimer">This guide is general information, not legal, immigration or financial advice. Rules differ by country, university and nationality, and they change. Confirm details with the official source before you act.</aside>
+    </article>
+    <aside class="article-aside">
+      {% if headings|length > 1 %}
+      <nav class="card toc" aria-label="On this page">
+        <h2 class="card-title">On this page</h2>
+        <ol>{% for anchor, text in headings %}<li><a href="#{{ anchor }}">{{ text }}</a></li>{% endfor %}</ol>
+      </nav>
+      {% endif %}
+      <div class="card aside-cta">
+        <h2 class="card-title">Put it into practice</h2>
+        <p class="card-text">Track your applications, documents and deadlines in one workspace.</p>
+        <a class="btn btn-primary btn-block" href="{{ dashboard_url if current_user.is_authenticated else url_for('auth.register') }}">{{ 'Go to my dashboard' if current_user.is_authenticated else 'Create a free account' }}</a>
+      </div>
+    </aside>
+  </div>
+</section>
+
+{% if related %}
+<section class="section-tight section-muted">
+  <div class="container">
+    <div class="block-head"><h2 class="block-title">Keep reading</h2></div>
+    <div class="results-grid">
+      {% for a in related %}
+        <article class="entity-card article-card">
+          <span class="entity-kicker">{{ a.category }}</span>
+          <h3 class="entity-title"><a class="stretched" href="{{ url_for('main.guide', slug=a.slug) }}">{{ a.title }}</a></h3>
+          {% if a.summary %}<p class="entity-text clamp-2">{{ a.summary }}</p>{% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

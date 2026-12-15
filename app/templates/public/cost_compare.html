@@ -1,0 +1,120 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import page_header with context %}
+{% from "macros/budget.html" import approx, rate_note with context %}
+{% from "macros/ui.html" import badge %}
+{% block title %}Compare country costs{% endblock %}
+{% block meta_description %}Compare tuition, living costs, first-year and full-degree costs and funding needs in up to four countries.{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/budget.css') }}">{% endblock %}
+{% set bc = shared.budget_currency %}
+
+{% macro cell(r, value, known=True, missing=()) -%}
+  {% if known %}<strong>{{ 'At least ' if missing }}{{ value|money(r.currency) }}</strong>{{ approx(r, value) }}{% else %}<span class="text-muted">Not available</span>{% endif %}
+{%- endmacro %}
+
+{% block content %}
+{{ page_header("Compare country costs", "Put two to four countries side by side with the same course length and budget. Listed official figures are used where they exist; add your own where they don't.", [("Home", url_for('main.index')), ("Cost & budget planner", url_for('main.cost_calculator')), ("Compare countries", None)]) }}
+<section class="section-tight">
+  <div class="container">
+    {% if errors %}<div class="alert alert-danger" role="alert">{{ icon('alert') }}<div><strong>Please check these values.</strong>{% for message in errors.values()|unique %}<p>{{ message }}</p>{% endfor %}</div></div>{% endif %}
+    <form class="card calc-form compare-form" method="get" action="{{ url_for('main.cost_compare') }}" novalidate>
+      <fieldset class="form-section">
+        <legend class="form-legend">Countries</legend>
+        <div class="compare-countries">
+          {% for n in range(max_countries) %}
+            {% set chosen = results[n].input.country.slug if n < results|length else '' %}
+            <div class="form-group"><label class="form-label" for="cmp-{{ n }}">Country {{ n + 1 }}{% if n > 1 %} <span class="text-muted">(optional)</span>{% endif %}</label>
+              <select class="input select" id="cmp-{{ n }}" name="country"><option value="">{{ 'Choose a country' if n < 2 else 'None' }}</option>
+                {% for c in countries %}<option value="{{ c.slug }}" {% if c.slug == chosen %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="form-section calc-group">
+        <legend class="form-legend">The same for every country</legend>
+        <div class="compare-countries">
+          <div class="form-group{% if 'duration' in errors %} has-error{% endif %}"><label class="form-label" for="cmp-duration">Course duration <span class="text-muted">(months)</span></label>
+            <input class="input" type="number" id="cmp-duration" name="duration" min="1" max="{{ max_duration }}" inputmode="numeric" value="{{ shared.raw.get('duration') or shared.duration or '' }}" placeholder="24"></div>
+          <div class="form-group{% if 'budget' in errors %} has-error{% endif %}"><label class="form-label" for="cmp-budget">Budget</label>
+            <input class="input" type="number" id="cmp-budget" name="budget" min="0" step="any" inputmode="decimal" value="{{ shared.raw.get('budget') or plain(shared.budget) or '' }}"></div>
+          <div class="form-group"><label class="form-label" for="cmp-budget-currency">Budget currency</label>
+            <select class="input select" id="cmp-budget-currency" name="budget_currency">{% for c in currencies %}<option {% if c == bc %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+          <div class="form-group"><label class="form-label" for="cmp-period">This is</label>
+            <select class="input select" id="cmp-period" name="budget_period">{% for value, text in budget_periods.items() %}<option value="{{ value }}" {% if value == shared.budget_period %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+        </div>
+      </fieldset>
+      {% if results %}
+      <fieldset class="form-section calc-group">
+        <legend class="form-legend">Your own figures <span class="text-muted">(optional, in each country's currency)</span></legend>
+        <p class="form-note">{{ icon('info', 14) }} Leave a field empty to use the listed figure shown in grey, if there is one.</p>
+        <div class="compare-own">
+          {% for r in results %}{% set slug = r.input.country.slug %}
+            <div class="compare-own-country"><h3 class="budget-sub">{{ r.input.country.name }} <span class="text-muted">({{ r.currency }})</span></h3>
+              {% for name, label in compare_fields %}
+                {% set key = name ~ '_' ~ slug %}
+                {% set line = (r.lines|selectattr('name', 'in', [name, 'proof_of_funds'] if name == 'living_total' else [name])|selectattr('origin', 'equalto', 'listed')|list|first) %}
+                <div class="form-group{% if key in errors %} has-error{% endif %}"><label class="form-label" for="own-{{ key }}">{{ label }}</label>
+                  <input class="input" type="number" id="own-{{ key }}" name="{{ key }}" min="0" step="any" inputmode="decimal" value="{{ r.input.raw.get(name) or plain(r.input.entered.get(name)) or '' }}" placeholder="{{ plain(line.amount|round) if line else '' }}" {% if key in errors %}aria-invalid="true"{% endif %}></div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% endif %}
+      <div class="calc-actions"><button class="btn btn-primary" type="submit">Compare</button><a class="btn btn-ghost" href="{{ url_for('main.cost_compare') }}">Reset</a></div>
+    </form>
+
+    {% if results|length < 2 %}
+      <div class="card compare-empty">{{ icon('columns', 22) }}<p>{{ 'Choose one more country to compare.' if results else 'Choose at least two countries, then press Compare.' }}</p></div>
+    {% else %}
+      {% set full = results[0].full.months %}
+      {% set scope = 'Full degree (' ~ full ~ ' months)' if full else 'First year' %}
+      {% set drawable = results|selectattr('rate')|selectattr('horizon.costs')|list %}
+      <section class="card" aria-labelledby="chart-title">
+        <h2 class="card-title" id="chart-title">Known costs <span class="text-muted">· {{ scope }}, in {{ bc }}</span></h2>
+        {% if drawable %}
+          <ul class="stack-legend is-inline" aria-hidden="true">{% for key, label in groups.items() %}<li><span class="stack-key is-{{ key }}"></span><span>{{ label }}</span></li>{% endfor %}</ul>
+          {% set totals = [] %}{% for r in drawable %}{% set _ = totals.append(r.in_budget_currency(r.horizon.costs)) %}{% endfor %}
+          <ul class="cost-bars compare-bars" aria-label="Known costs by country, {{ scope|lower }}, in {{ bc }}">
+            {% for r in drawable %}{% set total = r.in_budget_currency(r.horizon.costs) %}
+              <li><span class="cost-bar-label">{{ r.input.country.name }}{% if r.horizon.missing %} <span class="text-muted text-sm">(incomplete)</span>{% endif %}</span>
+                <span class="cost-bar-track"><span class="stack-bar" aria-hidden="true" style="width: {{ ((total / totals|max) * 100)|round(1) }}%">
+                  {% for key, label in groups.items() if r.groups[key] %}<span class="stack-part is-{{ key }}" style="flex-grow: {{ ((r.groups[key] / r.horizon.costs) * 1000)|round(1) }}" title="{{ r.input.country.name }}, {{ label }}: {{ r.in_budget_currency(r.groups[key])|money(bc) }}"></span>{% endfor %}</span></span>
+                <span class="cost-bar-value">{{ total|money(bc) }}<span class="visually-hidden">:{% for key, label in groups.items() %} {{ label }} {{ r.in_budget_currency(r.groups[key])|money(bc) }}{{ ',' if not loop.last }}{% endfor %}</span></span></li>
+            {% endfor %}
+          </ul>
+          <p class="text-muted text-sm">Only known costs are drawn. A shorter bar marked “incomplete” does not mean a cheaper country.</p>
+        {% endif %}
+        {% for r in results if not r.rate %}<p class="text-muted text-sm">{{ r.input.country.name }} is not in the chart: there is no exchange rate from {{ r.currency }} to {{ bc }}.</p>{% endfor %}
+      </section>
+
+      <section class="card budget-sources" aria-labelledby="table-title">
+        <h2 class="card-title" id="table-title">Side by side</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Country cost comparison">
+          <table class="table cost-table compare-cost-table">
+            <caption class="visually-hidden">Costs, funding needs and data quality for each country</caption>
+            <thead><tr><th scope="col">Estimate</th>{% for r in results %}<th scope="col"><a href="{{ url_for('main.country', slug=r.input.country.slug) }}">{{ r.input.country.name }}</a></th>{% endfor %}</tr></thead>
+            <tbody>
+              {% set _t = 'tuition' %}
+              <tr><th scope="row">Tuition per year</th>{% for r in results %}{% set line = r.lines|selectattr('name', 'equalto', 'tuition')|first %}<td>{{ cell(r, line.amount, line.known) }}</td>{% endfor %}</tr>
+              <tr><th scope="row">Living costs per month</th>{% for r in results %}<td>{{ cell(r, r.monthly, r.monthly or r.known_lines|selectattr('group', 'equalto', 'living')|list) }}
+                {% if r.lines|selectattr('name', 'equalto', 'proof_of_funds')|list %}<span class="cost-source">Official minimum for a student visa or permit</span>{% endif %}</td>{% endfor %}</tr>
+              <tr><th scope="row">First-year cost</th>{% for r in results %}<td>{{ cell(r, r.first_year.costs, r.known_lines, r.first_year.missing) }}</td>{% endfor %}</tr>
+              <tr><th scope="row">Full-degree cost</th>{% for r in results %}<td>{% if r.full.months %}{{ cell(r, r.full.costs, r.known_lines, r.full.missing) }}{% else %}<span class="text-muted">Add a duration</span>{% endif %}</td>{% endfor %}</tr>
+              {% for key, label in [('first_year', 'Funding needed, first year'), ('full', 'Funding needed, full degree')] %}
+                <tr><th scope="row">{{ label }}</th>{% for r in results %}{% set h = r[key] %}<td>
+                  {% if h.state == 'covered' %}{{ badge('Budget covers it', 'success') }}<span class="cost-source">{{ h.difference|money(r.currency) }} left over</span>
+                  {% elif h.state == 'gap' %}{{ badge('Funding gap', 'danger') }}<strong>{{ 'At least ' if h.at_least }}{{ h.difference|money(r.currency) }}</strong>{{ approx(r, h.difference) }}
+                  {% else %}{{ badge('Insufficient information', 'neutral') }}<span class="cost-source">{{ h.reason }}</span>{% endif %}</td>{% endfor %}</tr>
+              {% endfor %}
+              <tr><th scope="row">Still missing</th>{% for r in results %}<td>{{ r.first_year.missing|join(', ') or 'Nothing essential' }}</td>{% endfor %}</tr>
+              <tr><th scope="row">Data quality</th>{% for r in results %}<td>{% if r.uses_unverified %}{{ badge('Includes unverified figures', 'warning') }}{% elif r.lines|selectattr('origin', 'equalto', 'listed')|list %}{{ badge('Verified figures', 'success') }}{% elif r.known_lines %}{{ badge('Your own figures', 'neutral') }}{% else %}{{ badge('No figures yet', 'neutral') }}{% endif %}</td>{% endfor %}</tr>
+              <tr><th scope="row">Details</th>{% for r in results %}<td><a href="{{ url_for('main.cost_calculator', country=r.input.country.slug, duration=r.input.duration, budget=plain(shared.budget), budget_currency=bc, budget_period=shared.budget_period, tuition=plain(r.input.entered.get('tuition')), living_total=plain(r.input.entered.get('living_total')), insurance=plain(r.input.entered.get('insurance'))) }}">Open in planner<span class="visually-hidden">: {{ r.input.country.name }}</span></a></td>{% endfor %}</tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="rate-note">{{ icon('globe', 15) }} <span>{% if rates.rate_date %}Amounts marked ≈ use {{ rates.source }} reference rates of <strong>{{ rates.rate_date|date }}</strong>{% if rates.is_stale %} (more than a week old){% endif %}. Banks and card providers use their own rates and fees.{% else %}Exchange rates have not been downloaded yet, so amounts stay in each country's currency.{% endif %}</span></p>
+        <p class="calc-disclaimer">{{ icon('info', 15) }} Estimate only. Actual costs vary. Scholarships are not included here.</p>
+      </section>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

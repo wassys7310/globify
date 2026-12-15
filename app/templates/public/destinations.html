@@ -1,0 +1,57 @@
+{% extends "layouts/public.html" %}
+{% from "macros/catalog.html" import discovery_header, country_card with context %}
+{% from "macros/ui.html" import empty_state %}
+{% block title %}Study destinations{% endblock %}
+{% block meta_description %}Compare study destinations: languages, degree options, popular fields and official resources for each country.{% endblock %}
+{% block content %}
+<div data-live-root>
+{{ discovery_header("Choose where to study", "Start with the country. Each guide covers languages, degree options, popular fields, costs, visas and arrival, with the official resources to check.", "Destinations",
+                    filters.q, "Country, city, language or subject", "Search destinations by country, city, language or subject",
+                    [('globe', totals.countries, 'destinations'), ('university', totals.universities, 'universities'), ('book', totals.programs, 'programs')]) }}
+
+<section class="disco-body">
+  <div class="container">
+    <div class="results" data-live-results>
+      <h2 class="visually-hidden">Countries</h2>
+      <form id="filter-form" method="get" action="{{ url_for('main.destinations') }}" data-autosubmit-form data-live-form hidden>
+        <span data-live="filters">{% if filters.region %}<input type="hidden" name="region" value="{{ filters.region }}">{% endif %}</span>
+      </form>
+      <div class="results-swap" data-live="results">
+          {% if regions|length > 1 %}
+          <nav class="region-nav" aria-label="Filter by region">
+            {% set keep = {'q': filters.q or None, 'sort': filters.sort if filters.sort != 'name' else None} %}
+            <a class="region-link" id="region-all" href="{{ url_for('main.destinations', **keep) }}" {% if not filters.region %}aria-current="true"{% endif %}>All regions</a>
+            {% for r, n in regions %}<a class="region-link" id="region-{{ loop.index }}" href="{{ url_for('main.destinations', region=r, **keep) }}" {% if r == filters.region %}aria-current="true"{% endif %}>{{ r }}<span>{{ n }}</span></a>{% endfor %}
+          </nav>
+          {% endif %}
+        <div class="results-toolbar">
+        <p class="results-count dest-count" role="status" tabindex="-1" data-total="{{ countries|length }}" data-noun="destinations">
+          {{ countries|length }} destination{{ '' if countries|length == 1 else 's' }}{% if filters.region %} in {{ filters.region }}{% endif %}{% if filters.q %} for “{{ filters.q }}”{% endif %}
+          {% if filters.q or filters.region %}<a class="filter-clear" href="{{ url_for('main.destinations') }}">Clear all filters</a>{% endif %}
+        </p>
+          <div class="results-controls">
+            <label class="visually-hidden" for="sort-select">Sort by</label>
+            <select class="input select input-sm" id="sort-select" name="sort" form="filter-form" data-autosubmit data-default="name">
+              {% for value, text in sorts.items() %}<option value="{{ value }}" {% if value == filters.sort %}selected{% endif %}>{{ text }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        {% if countries %}
+          <ul class="dest-grid">{% for c in countries %}<li class="dest-item">{{ country_card(c, program_counts.get(c.id, 0)) }}</li>{% endfor %}</ul>
+        {% elif filters.q or filters.region %}
+          <div class="card">{{ empty_state('No destinations match your search', 'Try a country, a city, a language or a subject.', 'search', 'Show all destinations', url_for('main.destinations')) }}</div>
+        {% else %}
+          <div class="card">{{ empty_state('No destinations yet', 'Destinations appear here once they have been added.', 'globe') }}</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="callout">
+      <span class="entity-icon" aria-hidden="true">{{ icon('calculator', 20) }}</span>
+      <div><h2 class="callout-title">Estimate your costs</h2><p>See monthly, first-year and full-degree estimates, and whether your budget covers them.</p></div>
+      <a class="btn btn-secondary" href="{{ url_for('main.cost_calculator') }}">Open cost planner</a>
+    </div>
+  </div>
+</section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/catalog.js') }}" defer></script>{% endblock %}

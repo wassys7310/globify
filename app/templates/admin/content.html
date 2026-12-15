@@ -1,0 +1,30 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb, badge %}
+{% block title %}Content management{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('admin.dashboard')), ('Content management', None)]) }}{% endblock %}
+{% block page_title %}Content management{% endblock %}
+{% block page_subtitle %}Guides, FAQs, announcements and messages from visitors.{% endblock %}
+{% block content %}
+<h2 class="an-heading">Published content</h2>
+<div class="hub-tiles">
+  {% for c in cards %}
+    <a class="hub-tile" href="{{ url_for(c.r.endpoint()) }}">
+      <span class="hub-tile-icon" aria-hidden="true">{{ icon(c.r.icon, 18) }}</span>
+      <span class="hub-tile-body"><span class="hub-tile-title">{{ c.r.plural|capitalize if c.r.plural[0].islower() else c.r.plural }}</span>
+        <span class="hub-tile-meta">{{ c.total }} item{{ '' if c.total == 1 else 's' }}</span></span>
+    </a>
+  {% endfor %}
+  <a class="hub-tile" href="{{ url_for('admin.visa_center') }}"><span class="hub-tile-icon" aria-hidden="true">{{ icon('stamp', 18) }}</span>
+    <span class="hub-tile-body"><span class="hub-tile-title">Visa Center</span><span class="hub-tile-meta">Categories, routes, documents and interview questions</span></span></a>
+  <a class="hub-tile" href="{{ url_for('admin.arrival_center') }}"><span class="hub-tile-icon" aria-hidden="true">{{ icon('luggage', 18) }}</span>
+    <span class="hub-tile-body"><span class="hub-tile-title">Arrival and student life</span><span class="hub-tile-meta">Arrival records, airports and checklist tasks</span></span></a>
+</div>
+<h2 class="an-heading">Communication</h2>
+<div class="hub-tiles">
+  <a class="hub-tile" href="{{ url_for('admin.notifications') }}"><span class="hub-tile-icon" aria-hidden="true">{{ icon('bell', 18) }}</span>
+    <span class="hub-tile-body"><span class="hub-tile-title">Announcements</span><span class="hub-tile-meta">{{ broadcasts }} sent so far</span></span></a>
+  <a class="hub-tile" href="{{ url_for('admin.contact_messages') }}"><span class="hub-tile-icon" aria-hidden="true">{{ icon('mail', 18) }}</span>
+    <span class="hub-tile-body"><span class="hub-tile-title">Contact messages</span><span class="hub-tile-meta">{{ contact_total }} received</span></span>
+    {% if new_contact %}{{ badge(new_contact ~ ' new', 'warning') }}{% endif %}</a>
+</div>
+{% endblock %}

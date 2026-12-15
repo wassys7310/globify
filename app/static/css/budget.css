@@ -1,0 +1,129 @@
+/* ==========================================================================
+   Cost & Budget Planner: planner page, country comparison, student budget dashboard
+   ========================================================================== */
+:root {
+  --chart-1: #2563eb;      /* tuition, your budget */
+  --chart-2: #0ea5b7;      /* living costs, scholarships */
+  --chart-3: #d97706;      /* other costs, funding gap */
+}
+.planner-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.calc-form .form-section { margin: 0; }
+.budget-unit { gap: 0 12px; }
+/* The estimate is taller than most screens, so the column scrolls by itself while it is fixed. */
+@media (min-width: 1025px) { .calc-aside { max-height: calc(100vh - var(--navbar-h) - 40px); overflow-y: auto; padding: 2px; margin: -2px; } }
+.calc-aside .btn-block + .btn-block { margin-top: 8px; }
+.calc-aside .card-title + .form-group { margin-top: 12px; }
+.calc-totals dd { text-align: right; }
+.calc-total + .calc-total { border-top: 1px solid var(--border); }
+.calc-unknown { font-size: .9375rem; font-weight: 500; color: var(--muted); }
+.approx { display: block; white-space: nowrap; font-size: .8125rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calc-missing { display: flex; gap: 8px; margin-top: 12px; font-size: .875rem; color: var(--muted); }
+.calc-missing .icon { margin-top: 3px; }
+.rate-note { display: flex; gap: 8px; margin-top: 14px; font-size: .8125rem; color: var(--muted); }
+.rate-note .icon { margin-top: 2px; }
+
+/* Sliders (calculator.js) */
+.amount-slider { display: block; width: 100%; height: 28px; margin: 2px 0 0; accent-color: var(--secondary); cursor: pointer; }
+.amount-slider:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; border-radius: 6px; }
+
+/* Affordability: an icon and a sentence carry the meaning, the colour only supports it. */
+.verdict { display: flex; gap: 10px; margin-top: 12px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid transparent; font-size: .875rem; }
+.verdict .icon { margin-top: 2px; }
+.verdict strong { display: block; font-size: .9375rem; }
+.verdict p { margin-top: 2px; color: var(--text); }
+.verdict .approx { display: inline; color: inherit; }
+.verdict-scope { display: block; font-size: .75rem; font-weight: 600; }
+.verdict-success { background: var(--success-soft); color: var(--success); }
+.verdict-danger { background: var(--danger-soft); color: var(--danger); }
+.verdict-info { background: var(--surface-muted); border-color: var(--border); color: var(--primary); }
+.verdict-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.verdict-row .verdict { margin-top: 0; }
+
+.budget-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#budget-details { margin-top: 32px; }
+.budget-grid > .card, .budget-sources { min-width: 0; }
+.budget-grid { grid-template-rows: auto 1fr; }
+.budget-grid > [aria-labelledby="funding-title"] { grid-row: span 2; }
+.budget-sources { margin: 16px 0; }
+.budget-sources > .table-wrap { margin-top: 14px; }
+.budget-sub { font-size: .9375rem; margin: 18px 0 4px; }
+.card-title .text-muted { font-weight: 500; font-size: .875rem; }
+
+/* Bars */
+.cost-bars { list-style: none; display: grid; gap: 12px; margin-top: 16px; }
+.cost-bars li { display: grid; grid-template-columns: minmax(96px, 34%) minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: .875rem; }
+.cost-bar-label { overflow-wrap: anywhere; }
+.cost-bar-track { display: block; min-width: 0; }
+.cost-bar-fill { display: block; height: 14px; min-width: 2px; background: var(--chart-1); border-radius: 0 4px 4px 0; }
+.cost-bar-value { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.stack-bar { display: flex; gap: 2px; height: 18px; margin-top: 16px; min-width: 2px; }
+.compare-bars .stack-bar { margin-top: 0; }
+.stack-part { flex: 0 1 0; min-width: 2px; }
+.stack-part:last-child { border-radius: 0 4px 4px 0; }
+.is-budget.stack-part, .is-budget.stack-key, .is-tuition.stack-part, .is-tuition.stack-key { background: var(--chart-1); }
+.is-awards.stack-part, .is-awards.stack-key, .is-living.stack-part, .is-living.stack-key { background: var(--chart-2); }
+.is-gap.stack-part, .is-gap.stack-key, .is-other.stack-part, .is-other.stack-key { background: var(--chart-3); }
+.is-open.stack-part, .is-open.stack-key { background: var(--border-strong); }
+.stack-legend { list-style: none; display: grid; gap: 8px; margin: 14px 0; font-size: .875rem; }
+.stack-legend li { display: flex; align-items: center; gap: 8px; }
+.stack-legend strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+.stack-legend.is-inline { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 0; }
+.stack-key { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+@media (forced-colors: active) {
+  .cost-bar-fill, .stack-part, .stack-key { forced-color-adjust: none; }
+}
+
+.cost-bars + .text-sm { margin-top: 12px; }
+
+/* Tables */
+.cost-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cost-table tbody th, .cost-table tfoot th { text-transform: none; letter-spacing: 0; }
+.cost-table tbody th { background: none; color: var(--text); font-size: .9rem; white-space: normal; min-width: 130px; vertical-align: top; padding: 12px 14px; }
+.cost-table td { vertical-align: top; }
+.cost-table .is-missing td { color: var(--muted); }
+.cost-table tfoot th, .cost-table tfoot td { border-top: 2px solid var(--border-strong); border-bottom: 0; background: none; padding: 12px 14px; font-weight: 600; font-size: .9rem; color: var(--primary); }
+.cost-source { display: block; margin-top: 4px; font-size: .8125rem; color: var(--muted); }
+.cost-table .cost-source { min-width: 200px; max-width: 420px; }
+.compare-cost-table td { min-width: 180px; }
+.compare-cost-table td > .badge + strong { display: block; margin-top: 4px; }
+.budget-notes { margin: 14px 0 0 18px; display: grid; gap: 6px; font-size: .875rem; color: var(--muted); }
+.budget-rules { margin-top: 14px; font-size: .875rem; }
+.budget-rules summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.budget-rules ul { margin: 8px 0 0 18px; display: grid; gap: 4px; color: var(--muted); }
+
+.award-uses, .possible-list, .award-list { list-style: none; display: grid; gap: 10px; margin: 12px 0; font-size: .875rem; }
+.award-uses li { display: flex; gap: 8px; }
+.award-uses .icon { margin-top: 2px; }
+.possible-list .text-muted { display: block; }
+.award-list li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.award-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.plan-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.plan-actions { display: flex; gap: 6px; align-items: center; }
+.plan-actions form { margin: 0; }
+.stat-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.stat-grid-4 .stat-value { font-size: 1.25rem; overflow-wrap: anywhere; }
+
+/* Comparison */
+.compare-form { margin-bottom: 24px; }
+.compare-countries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 16px; }
+.compare-own { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 0 24px; }
+.compare-empty { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+
+/* Listed amounts on catalogue pages */
+.cost-figures { margin-top: 16px; }
+.figure-list { display: grid; gap: 12px; margin: 8px 0 0; }
+.figure-list dt { font-size: .875rem; color: var(--muted); }
+.figure-list dd { margin: 2px 0 0; }
+
+@media (max-width: 1100px) { .stat-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .budget-grid, .verdict-row { grid-template-columns: minmax(0, 1fr); }
+  .budget-grid { grid-template-rows: none; }
+  .budget-grid > [aria-labelledby="funding-title"] { grid-row: auto; }
+  .compare-countries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .compare-countries, .stat-grid-4 { grid-template-columns: minmax(0, 1fr); }
+  .cost-bars li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .cost-bar-track { grid-column: 1 / -1; grid-row: 2; }
+}

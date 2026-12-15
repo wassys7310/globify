@@ -1,0 +1,76 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, pagination, breadcrumb %}
+{% from "macros/admin.html" import filter_bar, select_filter, status_actions, sort_header, meter with context %}
+{% set plural_title = r.plural|capitalize if r.plural[0].islower() else r.plural %}
+{% block title %}{{ plural_title }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Dashboard', url_for('admin.dashboard'))] + ([(hub[0], url_for(hub[1]))] if hub[1] else []) + [(plural_title, None)]) }}{% endblock %}
+{% block page_title %}{{ plural_title }}{% endblock %}
+{% block page_subtitle %}{{ page.total }} {{ r.singular if page.total == 1 else r.plural }}{% if request.args.get('q') or active %} match{{ 'es' if page.total == 1 else '' }} these filters{% endif %}{% if r.verifiable %} · {{ r.unverified_note }}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for(r.endpoint('new')) }}">{{ icon('plus', 16) }} New {{ r.singular }}</a>{% endblock %}
+{% block content %}
+{% if stats %}
+<div class="mini-stats" role="list" aria-label="{{ plural_title }} at a glance">
+  <a role="listitem" class="mini-stat" href="{{ url_for(r.endpoint()) }}"><span class="mini-stat-value">{{ stats.total }}</span><span class="mini-stat-label">Total</span></a>
+  <a role="listitem" class="mini-stat" href="{{ url_for(r.endpoint(), verification='verified') }}"><span class="mini-stat-value">{{ stats.verified }}</span><span class="mini-stat-label">Verified</span></a>
+  <a role="listitem" class="mini-stat" href="{{ url_for(r.endpoint(), completeness='complete') }}"><span class="mini-stat-value">{{ stats.complete }}</span><span class="mini-stat-label">Complete</span></a>
+  <a role="listitem" class="mini-stat" href="{{ url_for(r.endpoint(), sort='completeness') }}"><span class="mini-stat-value">{{ stats.average if stats.average is not none else '—' }}{{ '%' if stats.average is not none }}</span><span class="mini-stat-label">Average completeness</span></a>
+</div>
+{% endif %}
+{% call filter_bar(r.endpoint(), q, 'Search ' ~ r.plural) %}
+  {% for f in r.filters %}{{ select_filter(f.name, f.label, f.choices(), active.get(f.name, ''), 'Any ' ~ f.label|lower) }}{% endfor %}
+  {% if sorts %}
+    <label class="visually-hidden" for="f-sort">Sort</label>
+    <select class="input select input-sm" id="f-sort" name="sort" data-autosubmit>
+      <option value="">Default order</option>
+      {% for key, (asc, desc, _) in sorts.items() %}
+        <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ asc }}</option>
+        <option value="-{{ key }}" {% if sort == '-' ~ key %}selected{% endif %}>{{ desc }}</option>
+      {% endfor %}
+    </select>
+  {% endif %}
+{% endcall %}
+<section class="dashboard-card table-card">
+  {% if page.items %}
+  <div class="table-wrap">
+    <table class="table table-interactive{% if r.status_url %} has-status-actions{% endif %}">
+      <caption class="visually-hidden">{{ plural_title }}{% if sort %}, sorted{% endif %}</caption>
+      <thead><tr>
+        {% for label, _ in r.columns %}
+          {% if label in r.sort_columns %}{{ sort_header(label, r.sort_columns[label], sort, r.endpoint()) }}
+          {% else %}<th scope="col">{{ label }}</th>{% endif %}
+        {% endfor %}
+        <th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for item in page.items %}{% set item_name = item.name or item.title or item.question %}
+          <tr>
+            {% for label, render in r.columns %}<td{% if loop.first %} class="cell-main"{% endif %}>{{ render(item) }}</td>{% endfor %}
+            <td class="cell-actions">
+              {% if r.publishable %}
+                <form method="post" action="{{ url_for(r.endpoint('publish'), item_id=item.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="publish" value="{{ '0' if item.is_published else '1' }}">
+                  <input type="hidden" name="next" value="{{ request.full_path }}">
+                  <button class="btn btn-ghost btn-sm" type="submit">{{ 'Unpublish' if item.is_published else 'Publish' }}</button>
+                </form>
+              {% endif %}
+              {% if r.status_url %}{{ status_actions(r, item) }}{% endif %}
+              {% set public = r.public_url(item) if r.public_url else none %}
+              {% if public %}<a class="icon-btn" href="{{ public }}" target="_blank" rel="noopener" aria-label="View {{ item_name }} on the site" title="View on site">{{ icon('external', 16) }}</a>{% endif %}
+              <a class="icon-btn" href="{{ url_for(r.endpoint('edit'), item_id=item.id) }}" aria-label="Edit {{ item_name }}" title="Edit">{{ icon('edit', 16) }}</a>
+              <form method="post" action="{{ url_for(r.endpoint('delete'), item_id=item.id) }}"
+                    data-confirm="Delete '{{ item_name }}'? This can't be undone. Records that other data depends on are kept, and you'll be told why." data-confirm-title="Delete {{ r.singular }}?" data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="icon-btn icon-btn-danger" type="submit" aria-label="Delete {{ item_name }}" title="Delete">{{ icon('trash', 16) }}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {{ pagination(page, r.endpoint()) }}
+  {% else %}
+    {{ empty_state('No ' ~ r.plural ~ (' match these filters' if request.args.get('q') or active else ' yet'), None, r.icon, 'New ' ~ r.singular, url_for(r.endpoint('new'))) }}
+  {% endif %}
+</section>
+{% endblock %}

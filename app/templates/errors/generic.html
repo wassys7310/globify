@@ -1,0 +1,5 @@
+{% extends "errors/_base.html" %}
+{% block title %}{{ message or 'Error' }}{% endblock %}
+{% block code %}{{ code }}{% endblock %}
+{% block heading %}{{ message or 'Something went wrong' }}{% endblock %}
+{% block message %}The request could not be completed. Go back and try again, or return to the start page.{% endblock %}

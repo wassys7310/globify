@@ -1,0 +1,23 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}Arrival checklists{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('Checklists', None)]) }}{% endblock %}
+{% block page_title %}Checklists{% endblock %}
+{% block page_subtitle %}{{ plan.place }} · {{ overall.done }} of {{ overall.total }} tasks done{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+<nav class="visa-cases" aria-label="Checklists">{% for key, label, p in lists %}<a class="visa-case-link{% if key == show %} is-active{% endif %}" href="{{ url_for('student.arrival_checklist', plan_id=plan.id, show=key) }}"{% if key == show %} aria-current="page"{% endif %}>{{ label }} <span>{{ p.done }} of {{ p.total }} done</span></a>{% endfor %}</nav>
+<section class="dashboard-card" aria-labelledby="prog-title"><div class="card-head"><h2 class="card-title" id="prog-title">{{ progress.percent }}% complete</h2><span class="text-sm text-muted">{{ progress.left }} still open</span></div>{{ progress_bar(progress.percent, 'Checklist progress') }}
+  <p class="card-footnote">Counts what you ticked. Suggested tasks are general unless they name an official source{% if plan.expected_on %}, and their dates follow your arrival on {{ plan.expected_on|date }}{% else %}. <a href="{{ url_for('student.arrival_plan', plan_id=plan.id) }}">Add your arrival date</a> to get suggested dates{% endif %}.</p></section>
+{% for label, rows in groups %}<section class="dashboard-card" aria-label="{{ label }}"><div class="card-head"><h2 class="card-title">{{ label }}</h2><span class="text-sm text-muted">{{ rows|selectattr('is_done')|list|length }} of {{ rows|length }}</span></div>
+  {% if rows %}<ul class="ar-tasks">{% for e in rows %}{{ a.task(plan, e, periods) }}{% endfor %}</ul>{% else %}<p class="card-text text-muted">No tasks here. Add your own below.</p>{% endif %}</section>{% endfor %}
+{{ a.hidden_tasks(plan, hidden, 'checklist') }}
+{% set options = {'before': [('before', 'Before you travel')], 'arrival': [('arrival', 'On arrival')], 'setup': [('setup', 'Local setup'), ('month', 'Settling in')]}[show] %}
+{{ a.add_task(plan, form, options, show == 'before', none, 'checklist') }}
+{% endblock %}

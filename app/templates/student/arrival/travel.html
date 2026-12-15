@@ -1,0 +1,33 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}Flights and airport{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('Flights and airport', None)]) }}{% endblock %}
+{% block page_title %}Flights and airport{% endblock %}
+{% block page_subtitle %}{{ plan.place }}{% if plan.airport %} · {{ plan.airport.label }}{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-primary" href="{{ url_for('student.arrival_flight_new', plan_id=plan.id) }}">{{ icon('plus', 16) }} Add flight</a>{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+<section class="dashboard-card" aria-labelledby="fl-title"><h2 class="card-title" id="fl-title">Your flights</h2>
+  {% if plan.flights %}<ol class="ar-flights">{% for f in plan.flights %}<li><div class="ar-flight-route"><strong>{{ f.from_airport }}</strong>{{ icon('arrow-right', 15) }}<strong>{{ f.to_airport }}</strong>{{ badge(f.status_label, 'success' if f.status == 'booked' else 'neutral') }}</div>
+    <dl class="visa-facts"><div><dt>Departure</dt><dd>{% if f.departs_on %}{{ f.departs_on|date }}{% if f.departs_at is not none %}, {{ f.departs_at.strftime('%H:%M') }}{% endif %}{% else %}Not set{% endif %}</dd></div><div><dt>Arrival</dt><dd>{% if f.arrives_on %}{{ f.arrives_on|date }}{% if f.arrives_at is not none %}, {{ f.arrives_at.strftime('%H:%M') }}{% endif %}{% else %}Not set{% endif %}</dd></div>
+      <div><dt>Flight</dt><dd>{{ [f.airline, f.flight_number]|select|join(' ') or 'Not set' }}</dd></div><div><dt>Baggage</dt><dd>{{ f.baggage or 'Not set' }}</dd></div></dl>
+    {% if f.notes %}<p class="visa-note">{{ f.notes }}</p>{% endif %}
+    <div class="ar-row-actions">{{ external_link(f.url, 'Airline website') }}<a class="btn btn-ghost btn-sm" href="{{ url_for('student.arrival_flight_edit', plan_id=plan.id, row_id=f.id) }}">{{ icon('edit', 14) }} Edit<span class="visually-hidden"> {{ f.title }}</span></a>{{ a.delete_button(plan, 'flights', f, f.title) }}</div></li>{% endfor %}</ol>
+  {% else %}{{ empty_state('No flights saved.', 'Add each flight of your journey, with every stop on its own. Globify does not sell or look up flights.', 'send', 'Add flight', url_for('student.arrival_flight_new', plan_id=plan.id)) }}{% endif %}
+  <p class="card-footnote">Times are the local times on your ticket. Schedules change: check the airline's website before you leave. Do not save booking codes here.</p></section>
+<section class="dashboard-card" aria-labelledby="ap-title"><h2 class="card-title" id="ap-title">{{ plan.airport.name if plan.airport else 'Your arrival airport' }}</h2>
+  {% if plan.airport %}<p class="card-text">{{ plan.airport.iata_code }} · {{ plan.airport.city }}</p>{{ v.source(plan.airport) }}
+  {% elif airports %}<p class="card-text"><a href="{{ url_for('student.arrival_plan', plan_id=plan.id) }}">Choose your airport</a> to see what is recorded for it.</p>
+  {% else %}{{ v.not_recorded('No airport is recorded for ' ~ plan.country.name_in_sentence ~ ' yet. Use the website of your airport.') }}{% endif %}
+  {% if plan.university %}<p class="card-text">Does your university collect new students? {{ external_link(plan.university.website_url, 'Ask ' ~ plan.university.name) or 'Ask its international office.' }}</p>{% endif %}</section>
+{{ a.sections(topic) }}
+{% if to_city %}<section class="dashboard-card" aria-labelledby="city-title"><h2 class="card-title" id="city-title">Airport to city</h2><ul class="visa-rules">{% for r in to_city %}{{ a.record(r) }}{% endfor %}</ul></section>{% endif %}
+{{ a.related(topic) }}{{ a.notes(topic, plan.airport.label if plan.airport else plan.place) }}{{ a.official_links(topic) }}{{ a.advice(topic) }}
+{{ a.saved(plan, 'airport', form, 'Your travel links', 'For example the airport map, your airline or a booked transfer.') }}
+{% endblock %}

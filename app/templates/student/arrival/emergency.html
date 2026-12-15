@@ -1,0 +1,22 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}Emergency center{% endblock %}
+{% block page_title %}Emergency center{% endblock %}
+{% block page_subtitle %}{{ country.name if country else 'Choose the country you are in' }}{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+{{ a.not_a_service() }}
+<form class="dashboard-card ar-country" method="get" action="{{ url_for('student.arrival_emergency') }}"><label class="form-label" for="country">Country</label><select class="input select" id="country" name="country"><option value="">Choose a country</option>
+  {% if recorded %}<optgroup label="Information recorded">{% for c in recorded %}<option value="{{ c.id }}"{% if country and c.id == country.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</optgroup>{% endif %}<optgroup label="Nothing recorded yet">{% for c in others %}<option value="{{ c.id }}"{% if country and c.id == country.id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</optgroup></select><button class="btn btn-secondary" type="submit">Show</button></form>
+{% if topic %}{% include "student/arrival/_emergency.html" %}{% endif %}
+{% if plan %}<section class="dashboard-card" id="contacts" aria-labelledby="contacts-title"><h2 class="card-title" id="contacts-title">{{ icon('users', 17) }} Your own contacts</h2><p class="card-text">Only you can see them. Also keep them on paper.</p>
+  {% if plan.contacts %}<ul class="ar-rows">{% for c in plan.contacts %}<li><div><strong>{{ c.name }}</strong> <span class="text-sm text-muted">{{ c.kind_label }}</span>{% if c.phone %}<br><a href="tel:{{ c.phone|replace(' ', '') }}">{{ c.phone }}</a>{% endif %}{% if c.email %}<br><a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}{% if c.notes %}<p class="text-sm">{{ c.notes }}</p>{% endif %}</div>{{ a.delete_button(plan, 'contacts', c, c.name) }}</li>{% endfor %}</ul>{% else %}<p class="card-text text-muted">No contacts yet. Add your family, accommodation and university.</p>{% endif %}
+  <details class="visa-edit"{% if not plan.contacts %} open{% endif %}><summary>Add a contact</summary><form method="post" action="{{ url_for('student.arrival_contact_add', plan_id=plan.id) }}">{{ form.hidden_tag() }}<div class="visa-filter-grid">{{ render_field(form.name) }}{{ render_field(form.kind) }}{{ render_field(form.phone, type='tel') }}{{ render_field(form.email, type='email') }}{{ render_field(form.notes) }}</div><div class="form-actions"><button class="btn btn-secondary btn-sm" type="submit">Save contact</button></div></form></details></section>
+{% else %}<section class="dashboard-card"><p class="card-text">{% if country %}<a href="{{ url_for('student.arrival', new=1) }}">Create an arrival plan</a> to save your own contacts here.{% else %}Choose a country, or <a href="{{ url_for('student.arrival') }}">create an arrival plan</a>.{% endif %}</p></section>{% endif %}
+{% endblock %}

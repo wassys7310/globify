@@ -1,0 +1,12 @@
+<div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="false">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      {% set tone = category if category in ['success', 'danger', 'warning', 'info'] else 'info' %}
+      <div class="toast toast-{{ tone }}" data-toast>
+        {{ icon({'success': 'check', 'danger': 'alert', 'warning': 'alert', 'info': 'info'}[tone]) }}
+        <p class="toast-message">{{ message }}</p>
+        <button class="toast-close" type="button" data-toast-close aria-label="Dismiss">{{ icon('x', 16) }}</button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+</div>

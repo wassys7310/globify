@@ -1,0 +1,42 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import breadcrumb %}
+{% from "macros/forms.html" import render_field, render_checkbox %}
+{% from "macros/wizard.html" import render_textarea %}
+{% block title %}{{ expert.full_name }}{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Experts', url_for('admin.experts')), (expert.full_name, None)]) }}{% endblock %}
+{% block page_title %}{{ expert.full_name }}{% endblock %}
+{% block page_subtitle %}Public expert profile. {{ students|length }} assigned student{{ '' if students|length == 1 else 's' }}.{% endblock %}
+{% block page_actions %}<a class="btn btn-secondary" href="{{ url_for('admin.user_edit', user_id=expert.id) }}">Account settings</a>{% endblock %}
+{% block content %}
+<div class="admin-edit">
+  <form class="dashboard-card form admin-form" method="post" novalidate data-validate>
+    {{ form.hidden_tag() }}
+    <div class="form-row">{{ render_field(form.title) }}{{ render_field(form.years_experience, type="number", inputmode="numeric") }}</div>
+    {{ render_textarea(form.bio, None, 4) }}
+    {{ render_field(form.specializations, help=form.specializations.description) }}
+    <div class="form-row">{{ render_field(form.countries, help=form.countries.description) }}{{ render_field(form.languages) }}</div>
+    {{ render_checkbox(form.is_available) }}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save profile</button></div>
+  </form>
+  <aside class="admin-side">
+    {% if workload %}
+    <section class="dashboard-card" aria-labelledby="wl-title">
+      <h2 class="card-title" id="wl-title">Workload</h2>
+      <ul class="expert-metrics">
+        <li><strong>{{ workload.students }}</strong><span>students</span></li>
+        <li><strong>{{ workload.open_applications }}</strong><span>open applications</span></li>
+        <li class="{{ 'is-warning' if workload.pending_documents }}"><strong>{{ workload.pending_documents }}</strong><span>to review</span></li>
+        <li><strong>{{ workload.upcoming }}</strong><span>appointments</span></li>
+      </ul>
+      <p class="card-footnote">{{ workload.open_tasks }} open task{{ '' if workload.open_tasks == 1 else 's' }} across assigned students. Account: {{ 'active' if expert.is_active_account else 'deactivated' }}.</p>
+    </section>
+    {% endif %}
+    <section class="dashboard-card">
+      <h2 class="card-title">Assigned students</h2>
+      {% if students %}
+        <ul class="list">{% for s in students %}<li class="list-row"><span class="avatar" aria-hidden="true">{{ s.initials }}</span><span class="list-body"><a class="list-title" href="{{ url_for('admin.student_detail', student_id=s.id) }}">{{ s.full_name }}</a><span class="list-meta">{{ s.student_profile.completion_percentage() }}% profile</span></span></li>{% endfor %}</ul>
+      {% else %}<p class="card-text text-muted">None yet. <a href="{{ url_for('admin.students', expert='none') }}">Assign students</a>.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

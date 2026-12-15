@@ -1,0 +1,22 @@
+{% extends "student/arrival/_base.html" %}
+{% import "macros/visa.html" as v with context %}
+{% import "macros/arrival.html" as a with context %}
+{% from "macros/ui.html" import badge, progress_bar, empty_state, breadcrumb %}
+{% from "macros/forms.html" import render_field %}
+{% from "macros/wizard.html" import render_textarea %}
+{% from "macros/catalog.html" import external_link %}
+
+{% block title %}First 30 days{% endblock %}
+{% block breadcrumb %}{{ breadcrumb([('Arrival and student life', url_for('student.arrival', plan=plan.id)), ('First 30 days', None)]) }}{% endblock %}
+{% block page_title %}Your first 30 days{% endblock %}
+{% block page_subtitle %}{{ plan.place }}{% if plan.expected_on %} · from {{ plan.expected_on|date }}{% endif %}{% endblock %}
+{% block content %}
+{{ a.subnav(tab, plan) }}
+<section class="dashboard-card" aria-labelledby="prog-title"><div class="card-head"><h2 class="card-title" id="prog-title">{{ progress.done }} of {{ progress.total }} done</h2><span class="text-sm text-muted">{{ progress.percent }}%</span></div>{{ progress_bar(progress.percent, 'First 30 days') }}
+  <p class="card-footnote">{% if plan.expected_on %}Suggested dates count from your arrival. Set your own date for a task, or move it to another week. A changed arrival date moves only the suggested ones.{% else %}There are no dates yet. <a href="{{ url_for('student.arrival_plan', plan_id=plan.id) }}">Add your arrival date</a> and every task gets one.{% endif %}</p></section>
+<ol class="ar-plan">{% for key, label, rows, p in planner %}
+  <li class="ar-period{% if p.total and p.done == p.total %} is-done{% endif %}"><div class="ar-period-head"><h2>{{ label }}</h2><span class="text-sm text-muted">{{ p.done ~ ' of ' ~ p.total ~ ' done' if p.total else 'Nothing planned' }}</span></div>
+    {% if rows %}<ul class="ar-tasks dashboard-card">{% for e in rows %}{{ a.task(plan, e, periods, 'planner') }}{% endfor %}</ul>{% else %}<p class="dashboard-card text-muted">Nothing planned here. Add a task below or move one here.</p>{% endif %}</li>{% endfor %}</ol>
+{{ a.hidden_tasks(plan, hidden, 'planner') }}
+{{ a.add_task(plan, form, [('month', 'Settling in'), ('arrival', 'On arrival'), ('setup', 'Local setup')], false, periods, 'planner') }}
+{% endblock %}

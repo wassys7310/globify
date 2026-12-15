@@ -1,0 +1,172 @@
+{% extends "layouts/dashboard.html" %}
+{% from "macros/ui.html" import empty_state, badge %}
+{% from "macros/catalog.html" import external_link with context %}
+{% block title %}Compare{% endblock %}
+{% block page_title %}Compare {{ {'program': 'programs', 'scholarship': 'scholarships'}.get(kind, 'universities') }}{% endblock %}
+{% block page_subtitle %}Objective facts side by side. We don't rank options; the choice is yours.{% endblock %}
+{% block page_actions %}
+  <nav class="segmented" aria-label="What to compare">
+    <a class="{% if kind == 'program' %}is-active{% endif %}" href="{{ url_for('student.compare', type='program') }}" {% if kind == 'program' %}aria-current="page"{% endif %}>Programs</a>
+    <a class="{% if kind == 'university' %}is-active{% endif %}" href="{{ url_for('student.compare', type='university') }}" {% if kind == 'university' %}aria-current="page"{% endif %}>Universities</a>
+  </nav>
+{% endblock %}
+{% block content %}
+{% if items|length < max_compare and addable %}
+<form class="compare-add dashboard-card" method="get" action="{{ url_for('student.compare') }}">
+  <input type="hidden" name="type" value="{{ kind }}">
+  {% for i in ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}
+  <label class="form-label" for="add-item">Add from your shortlist</label>
+  <div class="compare-add-row">
+    <select class="input select" id="add-item" name="ids" required>
+      <option value="">Choose {{ 'a program' if kind == 'program' else 'a university' }}</option>
+      {% for a in addable %}<option value="{{ a.id }}">{{ a.name }}{% if kind == 'program' %} - {{ a.university.name }}{% endif %}</option>{% endfor %}
+    </select>
+    <button class="btn btn-secondary" type="submit">{{ icon('plus', 16) }} Add</button>
+  </div>
+  <p class="form-help">{{ items|length }} of {{ max_compare }} selected.</p>
+</form>
+{% endif %}
+
+{% if not items %}
+  <div class="dashboard-card">
+    {{ empty_state('Nothing to compare yet',
+       'Save ' ~ ('programs' if kind == 'program' else 'universities') ~ ' to your shortlist, then add them here or select them on the shortlist page.',
+       'columns', 'Open shortlist', url_for('student.shortlist', tab=kind)) }}
+  </div>
+{% else %}
+  {% set fit_icon = {'yes': 'check', 'no': 'x', 'unknown': 'help'} %}
+  {% set fit_text = {'yes': 'Yes', 'no': 'No', 'unknown': 'Not enough information'} %}
+  <div class="compare-wrap" role="region" aria-label="Comparison table" tabindex="0">
+    <table class="compare-table cols-{{ items|length }}">
+      <caption class="visually-hidden">Comparison of {{ items|length }} {{ 'programs' if kind == 'program' else 'universities' }}</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="compare-label-col"><span class="visually-hidden">Attribute</span></th>
+          {% for item in items %}
+            <th scope="col">
+              <div class="compare-head">
+                {% if kind == 'program' %}
+                  <a href="{{ url_for('programs.detail', program_id=item.id) }}">{{ item.name }}</a>
+                  <span class="compare-sub">{{ item.university.name }}</span>
+                {% else %}
+                  <a href="{{ url_for('universities.detail', university_id=item.id) }}">{{ item.name }}</a>
+                  <span class="compare-sub">{{ item.city }}, {{ item.country.name }}</span>
+                {% endif %}
+                {% set remaining = ids|reject('equalto', item.id)|list %}
+                <a class="compare-remove" href="{{ url_for('student.compare', type=kind, ids=remaining) }}" aria-label="Remove {{ item.name }} from comparison">{{ icon('x', 14) }} Remove</a>
+              </div>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% if kind == 'program' %}
+          {% set rows = [
+            ('University', 'university'), ('Country', 'country'), ('City', 'city'), ('Degree level', 'degree_level'),
+            ('Field', 'field'), ('Specialization', 'specialization'), ('Duration', 'duration'), ('Language', 'language'),
+            ('Study mode', 'mode'), ('Intake', 'intake'), ('Tuition', 'tuition'), ('Verified deadlines', 'verified_deadlines'),
+            ('Listed requirements', 'listed_requirements'), ('Scholarships (program or university)', 'scholarships'),
+            ('General requirements note', 'requirements'), ('General deadline note', 'deadline')] %}
+        {% elif kind == 'scholarship' %}
+          {% set rows = [('Provider', 's_provider'), ('Type', 's_type'), ('Country', 's_country'), ('University', 's_university'),
+                         ('Degree levels', 's_levels'), ('Fields', 's_fields'), ('Fully funded', 's_full'),
+                         ('Tuition', 'b_tuition'), ('Living allowance', 'b_living'), ('Accommodation', 'b_accommodation'),
+                         ('Travel', 'b_travel'), ('Health insurance', 'b_insurance'), ('Duration', 's_duration'),
+                         ('Next verified deadline', 's_deadline'), ('Listed criteria', 's_criteria'), ('Status', 's_status')] %}
+        {% else %}
+          {% set rows = [('Country', 'country'), ('City', 'city'), ('Degree levels', 'levels'), ('Study areas', 'areas'),
+                         ('Programs listed', 'programs'), ('Tuition', 'tuition'), ('English requirement', 'english')] %}
+        {% endif %}
+        {% for label, key in rows %}
+          <tr>
+            <th scope="row">{{ label }}</th>
+            {% for item in items %}
+              {% set u = item.university if kind == 'program' else item %}
+              {% if kind == 'scholarship' %}{% set f = facts.get(item.id, {}) %}
+              <td>
+                {%- if key == 's_provider' %}{{ item.provider or 'Not specified' }}
+                {%- elif key == 's_type' %}{{ item.type_label or 'Not specified' }}
+                {%- elif key == 's_country' %}{{ item.country.name if item.country else 'Multiple countries' }}
+                {%- elif key == 's_university' %}{{ item.university.name if item.university else 'Not tied to one university' }}
+                {%- elif key == 's_levels' %}{{ item.degree_level_list|join(', ') or 'Not specified' }}
+                {%- elif key == 's_fields' %}{{ item.field_list|join(', ') or 'Not specified' }}
+                {%- elif key == 's_full' %}{{ 'Yes (as stated by the source)' if item.fully_funded else 'Not stated' }}
+                {%- elif key.startswith('b_') %}{% set b = f.get('benefits', {}).get(key[2:]) %}{% if b %}{{ b.status_label }}{% if b.detail %}: {{ b.detail }}{% endif %}{% if not b.is_verified %} <span class="demo-flag">Demo data</span>{% endif %}{% else %}<span class="text-muted">Not specified</span>{% endif %}
+                {%- elif key == 's_duration' %}{{ item.duration_info or 'Not specified' }}
+                {%- elif key == 's_deadline' %}{{ f.get('next_deadline')|date if f.get('next_deadline') else 'Not currently available' }}
+                {%- elif key == 's_criteria' %}{% set cs = f.get('criteria', []) %}{% if cs %}<span class="compare-long">{% for c in cs %}{{ c.kind_label }}: {{ c.listed }}{{ '; ' if not loop.last }}{% endfor %}</span>{% else %}<span class="text-muted">Not listed</span>{% endif %}
+                {%- elif key == 's_status' %}{{ item.status_label }}
+                {%- endif -%}
+              </td>
+              {% else %}
+              <td>
+                {%- if key == 'university' %}<a href="{{ url_for('universities.detail', university_id=u.id) }}">{{ u.name }}</a>
+                {%- elif key == 'specialization' %}{{ item.specialization or 'Not specified' }}
+                {%- elif key == 'mode' %}{{ item.study_mode or 'Not specified' }}
+                {%- elif key == 'verified_deadlines' %}{% set ds = facts.get(item.id, {}).get('deadlines', []) %}
+                  {%- if ds %}{% for d in ds %}{{ d.intake }}: {% if d.kind != 'application' %}{{ d.heading }}, {% endif %}{{ d.deadline|date }}{% if d.applicant_group %} ({{ d.applicant_group }}){% endif %}{{ '; ' if not loop.last }}{% endfor %}
+                  {%- else %}<span class="text-muted">Not currently available</span>{% endif %}
+                {%- elif key == 'listed_requirements' %}{% set rs = facts.get(item.id, {}).get('requirements', []) %}
+                  {%- if rs %}<span class="compare-long">{% for r in rs %}{{ r.kind_label }}: {{ r.listed }}{% if r.is_verified %} (verified){% endif %}{{ '; ' if not loop.last }}{% endfor %}</span>
+                  {%- else %}<span class="text-muted">Requirement information unavailable</span>{% endif %}
+                {%- elif key == 'scholarships' %}{% set n = facts.get(item.id, {}).get('scholarships', 0) %}{{ n ~ ' listed' if n else 'None listed' }}
+                {%- elif key == 'country' %}{{ u.country.name }}
+                {%- elif key == 'city' %}{{ u.city or '—' }}
+                {%- elif key == 'degree_level' %}{{ item.degree_level }}
+                {%- elif key == 'field' %}{{ item.field }}
+                {%- elif key == 'duration' %}{{ item.duration_label or 'See official page' }}
+                {%- elif key == 'language' %}{{ item.language or '—' }}
+                {%- elif key == 'intake' %}{{ item.intake or '—' }}
+                {%- elif key == 'tuition' %}
+                  {%- if kind == 'program' and item.annual_tuition_eur is not none and item.is_verified %}{{ item.annual_tuition_eur|money }} per year
+                  {%- else %}<span class="text-muted">Not verified. Check the official page.</span>{% endif %}
+                {%- elif key == 'requirements' %}<span class="compare-long">{{ item.requirements or '—' }}</span>{% if not item.is_verified %} <span class="demo-flag">Demo data</span>{% endif %}
+                {%- elif key == 'deadline' %}<span class="compare-long">{{ item.deadline_info or '—' }}</span>
+                {%- elif key == 'levels' %}{{ item.degree_level_list|join(', ') or '—' }}
+                {%- elif key == 'areas' %}{{ item.study_area_list|join(', ') or '—' }}
+                {%- elif key == 'programs' %}{{ item.programs|length }}
+                {%- elif key == 'english' %}<span class="compare-long">{{ item.english_requirement or '—' }}</span>
+                {%- endif -%}
+              </td>
+              {% endif %}
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        {% if kind != 'scholarship' %}
+        <tr class="compare-section"><th scope="rowgroup" colspan="{{ items|length + 1 }}">Against your profile</th></tr>
+        {% set fit_labels = [] %}
+        {% for item in items %}{% for f in fits[item.id] %}{% if f.label not in fit_labels %}{% set _ = fit_labels.append(f.label) %}{% endif %}{% endfor %}{% endfor %}
+        {% for fl in fit_labels %}
+          <tr>
+            <th scope="row">{{ fl }}</th>
+            {% for item in items %}
+              {% set f = (fits[item.id]|selectattr('label', 'equalto', fl)|list or [none])[0] %}
+              <td>
+                {% if f %}
+                  <span class="fit fit-{{ f.state }}">{{ icon(fit_icon[f.state], 14) }} {{ fit_text[f.state] }}</span>
+                  {% if f.note %}<span class="compare-note">{{ f.note }}</span>{% endif %}
+                {% else %}—{% endif %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        {% endif %}
+        <tr class="compare-section"><th scope="rowgroup" colspan="{{ items|length + 1 }}">Source</th></tr>
+        <tr>
+          <th scope="row">Verification</th>
+          {% for item in items %}<td>{{ badge('Verified' if item.is_verified else 'Demo data', 'success' if item.is_verified else 'warning') }}{% if item.is_verified %}<span class="compare-note">{{ item.last_verified|date }}</span>{% endif %}</td>{% endfor %}
+        </tr>
+        <tr>
+          <th scope="row">Official source</th>
+          {% for item in items %}<td>{{ external_link(item.official_url) or '—' }}</td>{% endfor %}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% if kind == 'scholarship' %}
+  <p class="catalog-disclaimer">{{ icon('info', 16) }} A factual comparison of listed information. It does not rank scholarships or predict who receives them. Open each scholarship to compare its criteria with your profile.</p>
+  {% else %}
+  <p class="catalog-disclaimer">{{ icon('info', 16) }} "Against your profile" uses only what you entered in your profile. It is not an admission prediction.</p>
+  {% endif %}
+{% endif %}
+{% endblock %}
