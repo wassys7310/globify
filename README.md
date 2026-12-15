@@ -16,6 +16,7 @@ scholarships, and all reference data carries an official source and a "last veri
 | | |
 |---|---|
 | **Code** | private GitHub repository, branch `main` |
+| **Live site** | https://globify-ye6s.onrender.com (free preview: first visit after a quiet spell takes about a minute) |
 | **Hosting** | [Render](https://render.com), set up by [`render.yaml`](render.yaml) (currently the free preview plan) |
 | **Deploys** | automatic: every push to `main` redeploys the live site in a few minutes |
 
