@@ -64,6 +64,13 @@ def _database_url():
     return url or f"sqlite:///{BASE_DIR / 'instance' / 'globify.db'}"
 
 
+def _production_engine_options():
+    options = {"pool_pre_ping": True, "pool_recycle": 300}
+    if _database_url().startswith("postgresql+psycopg"):
+        options["connect_args"] = {"prepare_threshold": None}
+    return options
+
+
 class Config:
     # Demo seed data: "full" (extended catalogue, default for development) or "core" (small fixed set).
     SEED_DATASET = os.environ.get("SEED_DATASET", "full")
@@ -145,8 +152,10 @@ class ProductionConfig(Config):
     SESSION_COOKIE_SECURE = True
     REMEMBER_COOKIE_SECURE = True
     PREFERRED_URL_SCHEME = "https"
-    # Recycle connections before PostgreSQL or a firewall drops idle ones.
-    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 1800}
+    # Recycle connections before PostgreSQL or a firewall drops idle ones (Neon also suspends an idle database
+    # after 5 minutes). prepare_threshold=None turns off psycopg's server-side prepared statements, which a
+    # connection pooler such as Neon's PgBouncer endpoint may not keep between transactions.
+    SQLALCHEMY_ENGINE_OPTIONS = _production_engine_options()
     # In production, fetch exchange rates with the scheduled `flask update-rates` job, not inside a page
     # request (a slow outside service would otherwise delay that page). Set to 1 to allow it anyway.
     EXCHANGE_RATE_AUTO_UPDATE = os.environ.get("EXCHANGE_RATE_AUTO_UPDATE", "0") == "1"

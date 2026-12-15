@@ -82,6 +82,7 @@ def test_bootstrap_starter_catalogue_has_no_demo_accounts(app, clean_env):
 
 
 def test_render_deploy_files_are_consistent():
+    """The database password never goes into the Blueprint: DATABASE_URL is set in the dashboard."""
     blueprint = (BASE_DIR / "render.yaml").read_text(encoding="utf-8")
     assert "startCommand: bash deploy/render-start.sh" in blueprint
     assert "healthCheckPath: /health" in blueprint
@@ -91,3 +92,13 @@ def test_render_deploy_files_are_consistent():
     assert b"\r\n" not in start
     assert b"flask db upgrade" in start and b"flask bootstrap" in start and b"exec gunicorn" in start
     assert "*.sh text eol=lf" in (BASE_DIR / ".gitattributes").read_text(encoding="utf-8")
+    assert "- key: DATABASE_URL           # Neon connection string, pasted in the Render dashboard\n        sync: false" in blueprint
+    assert "\ndatabases:" not in blueprint
+
+
+def test_production_psycopg_connections_skip_prepared_statements(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@ep-x-pooler.eu-central-1.aws.neon.tech/db?sslmode=require")
+    options = config._production_engine_options()
+    assert options["connect_args"] == {"prepare_threshold": None} and options["pool_pre_ping"] is True
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///x.db")
+    assert "connect_args" not in config._production_engine_options()

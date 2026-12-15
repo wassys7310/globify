@@ -1,21 +1,22 @@
 # Render Blueprint for Globify. Render reads this file from the GitHub repository and creates the
-# website and its PostgreSQL database. Every push to the main branch redeploys the site automatically.
+# website. Every push to the main branch redeploys the site automatically.
 #
-# Current set-up: FREE PREVIEW (plan: free).
-#   - The site sleeps after 15 minutes without visitors; the next visit takes about a minute.
-#   - The free database expires 30 days after it is created (14 more days to upgrade, then it is deleted).
-#   - The disk is temporary: uploaded student documents are lost on every redeploy or restart.
-#   - No daily reminders job (cron jobs are not free).
+# Current set-up: FREE FOREVER (no card, no time limit).
+#   - Website: Render free web service. It sleeps after 15 minutes without visitors; the next visit takes
+#     about a minute.
+#   - Database: Neon free PostgreSQL (neon.com), 1 GB, kept permanently. Its connection string is set only
+#     in the Render dashboard (DATABASE_URL), never in this file.
+#   - The website's disk is temporary: uploaded student documents are lost on every redeploy or restart.
+#   - No daily reminders job (Render cron jobs are not free).
 #
-# To go live for real users, see "Going live for real users" in DEPLOYMENT_GUIDE.md: change both plans,
-# add the disk and the UPLOAD_FOLDER variable, and add the cron job (all shown commented out below).
+# To go live for real users on paid plans, see "Going live for real users" in docs/RENDER_DEPLOYMENT.md.
 
 services:
   - type: web
     name: globify
     runtime: python
     plan: free                      # paid: starter (0.5 CPU, 512 MB)
-    region: frankfurt               # cannot be changed later; must match the database
+    region: frankfurt               # cannot be changed later; Neon database also in Frankfurt
     branch: main
     buildCommand: pip install -r requirements-prod.txt
     startCommand: bash deploy/render-start.sh
@@ -26,10 +27,8 @@ services:
         value: production
       - key: SECRET_KEY
         generateValue: true         # random 256-bit secret made by Render; never stored in git
-      - key: DATABASE_URL
-        fromDatabase:
-          name: globify-db
-          property: connectionString
+      - key: DATABASE_URL           # Neon connection string, pasted in the Render dashboard
+        sync: false
       - key: TRUSTED_PROXY_COUNT    # Render's load balancer sits in front of the app
         value: "1"
       - key: FORWARDED_ALLOW_IPS
@@ -72,15 +71,17 @@ services:
   #       value: production
   #     - key: SECRET_KEY
   #       fromService: {name: globify, type: web, envVarKey: SECRET_KEY}
-  #     - key: DATABASE_URL
-  #       fromDatabase: {name: globify-db, property: connectionString}
+  #     - key: DATABASE_URL          # same Neon connection string as the website
+  #       sync: false
   #     - key: REMINDER_TIMEZONE     # your zone, e.g. Asia/Karachi or Asia/Kolkata
   #       value: Asia/Karachi
 
-databases:
-  - name: globify-db
-    plan: free                      # paid: basic plan (about $6 a month), keeps the data
-    region: frankfurt
-    databaseName: globify
-    user: globify
-    ipAllowList: []                 # only Render services can connect
+# No Render database: Render's free PostgreSQL is deleted after 30 days, Neon's free one is not.
+# Paid alternative on Render (about $6 a month):
+# databases:
+#   - name: globify-db
+#     plan: <a paid plan, see render.com/pricing>
+#     region: frankfurt
+#     databaseName: globify
+#     user: globify
+#     ipAllowList: []
