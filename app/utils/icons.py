@@ -98,3 +98,28 @@ def icon(name, size=18, cls=""):
         'fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" '
         f'stroke-linejoin="round" aria-hidden="true" focusable="false">{path}</svg>'
     )
+
+
+_SUBJECT_ICONS = (
+    (("computer", "software", "informatics", "artificial intelligence", "cyber"), "code"),
+    (("data", "statistic", "math", "analytics"), "chart"),
+    (("business", "management", "finance", "account", "marketing", "mba"), "briefcase"),
+    (("economic",), "trending-up"),
+    (("engineering", "mechanical", "electrical", "civil", "robot"), "settings"),
+    (("medicine", "health", "nursing", "pharma", "biomedical", "public health"), "heart"),
+    (("law", "legal", "politic", "international relations"), "shield"),
+    (("art", "design", "architecture", "music", "media"), "sparkle"),
+    (("education", "teaching"), "graduation"),
+    (("environment", "sustainab", "agricultur", "geograph"), "globe"),
+    (("physics", "chemistry", "biology", "science"), "activity"),
+    (("language", "linguistic", "literature", "humanities", "history", "philosophy"), "language"),
+)
+
+
+def subject_icon(field):
+    """An icon for a study field, chosen from keywords in its name (falls back to a book)."""
+    name = (field or "").lower()
+    for keywords, icon_name in _SUBJECT_ICONS:
+        if any(k in name for k in keywords):
+            return icon_name
+    return "book"

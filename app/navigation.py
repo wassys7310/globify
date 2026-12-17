@@ -118,7 +118,7 @@ def public_menu():
             return None
         active = endpoint == target or endpoint in active_endpoints
         if target == "main.guides" and endpoint == target and args.get("category"):
-            active = False  # a topic in "Prepare" is the current page, not the general guides list
+            active = False  # a guide topic is the current page, not the general guides list
         if params and endpoint == target:
             active = all(args.get(k) == str(v) for k, v in params.items())
         return MenuLink(label, description, icon, url_for(target, **params), active, note=note, section=section)
@@ -137,45 +137,48 @@ def public_menu():
         active = endpoint == "main.guides" and args.get("category") == category and (args.get("q") or None) == q
         return MenuLink(label, description, icon, url_for("main.guides", **params), active, section="Guides")
 
+    # Top-level links: what students come for. Rendered as plain links on desktop (inline group).
     raw = (
         ("explore", "Explore", "globe", (
-            link("Countries", "Compare study destinations", "globe", "main.destinations", ("main.country",)),
             link("Universities", "Browse by country and study area", "university", "universities.index",
                  ("universities.detail",)),
+            link("Countries", "Compare study destinations", "globe", "main.destinations", ("main.country",)),
             link("Programs", "Search degree programs", "book", "programs.index", ("programs.detail",)),
             link("Scholarships", "Find funding and official calls", "award", "scholarships.index",
                  ("scholarships.detail",)),
         ), link("Not sure where to start?", "Answer a few questions and see what fits", "compass", "finder.index")),
-        ("plan", "Plan", "route", (
+        ("resources", "Resources", "layers", (
             link("Study Abroad Finder", "Options that match your preferences", "compass", "finder.index",
-                 ("finder.results",)),
-            student_tool("Roadmap", "Your plan in 12 steps", "route", "student.roadmap"),
+                 ("finder.results",), section="Plan"),
+            student_tool("Roadmap", "Your plan in 12 steps", "route", "student.roadmap", section="Plan"),
             link("Cost & budget planner", "Full-degree costs, funding and affordability", "calculator",
-                 "main.cost_calculator"),
-            link("Compare country costs", "One budget in up to four countries", "columns", "main.cost_compare"),
+                 "main.cost_calculator", section="Plan"),
+            link("Compare country costs", "One budget in up to four countries", "columns", "main.cost_compare",
+                 section="Plan"),
             student_tool("Requirement checker", "Your profile against listed requirements", "file-check",
-                         "student.requirements"),
+                         "student.requirements", section="Plan"),
             student_tool("Deadline Center", "Deadlines, reminders and a timeline", "calendar",
-                         "student.deadlines", DEADLINE_ENDPOINTS),
-        ), None),
-        ("prepare", "Prepare", "luggage", (
+                         "student.deadlines", DEADLINE_ENDPOINTS, section="Plan"),
             link("Application checklist", "What most applications ask for", "check-square", "main.checklist",
-                 section="Tools"),
+                 section="Prepare"),
             student_tool("Visa Center", "Requirements, documents, interview practice", "stamp",
-                         "student.visa", VISA_ENDPOINTS, section="Tools"),
+                         "student.visa", VISA_ENDPOINTS, section="Prepare"),
             student_tool("Arrival and student life", "Checklists, housing, your first 30 days", "luggage",
-                         "student.arrival", (*ARRIVAL_ENDPOINTS, "student.arrival_emergency"), section="Tools"),
+                         "student.arrival", (*ARRIVAL_ENDPOINTS, "student.arrival_emergency"), section="Prepare"),
+            link("All guides", "Practical articles for every stage", "newspaper", "main.guides", ("main.guide",),
+                 section="Guides"),
             guide("Documents", "CVs, transcripts and statements", "file", "Documents"),
             guide("Visa", "How student visas generally work", "shield", "Visa Information"),
             guide("Accommodation", "Finding housing safely", "home", "Student Life", "accommodation"),
             guide("Student life", "Settling in and daily life", "users", "Student Life"),
             guide("Arrival", "Your first weeks abroad", "map-pin", "Student Life", "arrival"),
         ), None),
-        ("guidance", "Guidance", "message", (
+        ("about", "About", "info", (
+            link("About Globify", "What we do and how the data works", "info", "main.about"),
             link("Experts", "Advisors who can review your plan", "users", "main.experts"),
-            link("Guides", "Practical articles for every stage", "newspaper", "main.guides", ("main.guide",)),
             link("FAQs", "Quick answers", "help", "main.faqs"),
-        ), link("Still have a question?", "Send us a message", "mail", "main.contact")),
+            link("Contact", "Send us a message", "mail", "main.contact"),
+        ), None),
     )
     groups = []
     for key, label, icon, links, hint in raw:
@@ -306,7 +309,7 @@ def sidebar_for(role):
 
 # Public menus shown to signed-in experts and admins (students and visitors see every menu).
 PUBLIC_MENUS_BY_ROLE = {
-    Role.EXPERT: ("explore", "guidance"),
+    Role.EXPERT: ("explore", "resources", "about"),
     Role.ADMIN: (),
 }
 

@@ -55,6 +55,9 @@ def index():
                                or program_query.limit(120).all(), 6)
     status_order = db.case({ScholarshipStatus.OPEN: 0, ScholarshipStatus.UPCOMING: 1}, value=Scholarship.status, else_=2)
     scholarships = Scholarship.query.order_by(status_order, Scholarship.name).limit(4).all()
+    # Study fields with the most programs listed, for the "browse by subject" tiles.
+    subjects = (db.session.query(Program.field, func.count(Program.id)).filter(Program.field.isnot(None), Program.field != "")
+                .group_by(Program.field).order_by(func.count(Program.id).desc(), Program.field).limit(8).all())
     faqs = FAQ.query.filter_by(is_published=True).order_by(FAQ.sort_order, FAQ.id).limit(6).all()
     experts = _available_experts().limit(3).all()
     # The newest guide from each of three different categories, to show the range of topics.
@@ -79,7 +82,7 @@ def index():
     return render_template(
         "public/index.html", region_tabs=region_tabs, destination_cards=destination_cards,
         globe_stops=destination_helpers.globe_stops(countries), program_counts=program_counts,
-        featured_universities=featured_universities, popular_programs=popular_programs,
+        featured_universities=featured_universities, popular_programs=popular_programs, subjects=subjects,
         scholarships=scholarships, faqs=faqs, experts=experts, guides=guides, counts=counts, has_demo=has_demo,
         roadmap=ROADMAP_STEPS, cost_fields=COST_FIELDS, program_options=catalog.program_options(),
     )

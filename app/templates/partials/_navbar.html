@@ -17,8 +17,10 @@
 {% endmacro %}
 {% macro menu_links(group) %}
   {% for heading, items in group.sections %}
-    {% if heading %}<p class="menu-heading">{{ heading }}</p>{% endif %}
-    <ul class="menu-links{% if items|length > 3 %} is-wide{% endif %}">{% for item in items %}{{ menu_entry(item) }}{% endfor %}</ul>
+    <div class="menu-col">
+      {% if heading %}<p class="menu-heading">{{ heading }}</p>{% endif %}
+      <ul class="menu-links">{% for item in items %}{{ menu_entry(item) }}{% endfor %}</ul>
+    </div>
   {% endfor %}
   {% if group.hint %}
     <a class="menu-hint" href="{{ group.hint.url }}">{{ icon(group.hint.icon, 18) }}<span><strong>{{ group.hint.label }}</strong> {{ group.hint.description }}</span>{{ icon('arrow-right', 16) }}</a>
@@ -34,15 +36,21 @@
     <nav class="navbar-menu" aria-label="Main">
       <ul class="menu-bar">
         {% for group in menu %}
+          {% if group.key == 'explore' %}
+            {% for item in group.links if not item.soon %}
+              <li class="menu-item menu-item-link"><a class="menu-direct{% if item.active %} is-active{% endif %}" href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}>{{ item.label }}</a></li>
+            {% endfor %}
+          {% else %}
           <li class="menu-item" data-menu>
             <button class="menu-trigger{% if group.active %} is-active{% endif %}" type="button" aria-expanded="false"
                     aria-controls="menu-{{ group.key }}" data-menu-trigger>
               {{ group.label }}{{ icon('chevron-down', 16) }}
             </button>
-            <div class="menu-panel" id="menu-{{ group.key }}" hidden>
+            <div class="menu-panel{% if group.sections|length > 1 %} is-columns{% endif %}" id="menu-{{ group.key }}" hidden>
               {{ menu_links(group) }}
             </div>
           </li>
+          {% endif %}
         {% endfor %}
       </ul>
     </nav>
@@ -71,7 +79,7 @@
         </form>
       {% else %}
         <a class="btn btn-ghost nav-signin" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }}<span>Sign in</span></a>
-        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Sign up</a>
+        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Get started</a>
       {% endif %}
     </div>
 
@@ -86,7 +94,14 @@
       <span class="inline-search-icon" aria-hidden="true">{{ icon('search', 18) }}</span>
       <input class="input" type="search" id="mobile-search-input" name="q" maxlength="100" placeholder="Search Globify">
     </form>
-    {% for group in menu %}
+    {% for group in menu if group.key == 'explore' %}
+      <ul class="mobile-direct">
+        {% for item in group.links if not item.soon %}
+          <li><a href="{{ item.url }}" {% if item.active %}aria-current="page"{% endif %}><span class="mobile-group-icon" aria-hidden="true">{{ icon(item.icon, 18) }}</span>{{ item.label }}{{ icon('chevron-right', 16) }}</a></li>
+        {% endfor %}
+      </ul>
+    {% endfor %}
+    {% for group in menu if group.key != 'explore' %}
       <details class="mobile-group"{% if group.active %} open{% endif %}>
         <summary><span class="mobile-group-icon" aria-hidden="true">{{ icon(group.icon, 18) }}</span>{{ group.label }}<span class="accordion-icon" aria-hidden="true">{{ icon('chevron-down', 18) }}</span></summary>
         <div class="mobile-group-body">{{ menu_links(group) }}</div>
@@ -101,7 +116,7 @@
         </form>
       {% else %}
         <a class="btn btn-secondary btn-block" href="{{ url_for('auth.login') }}">{{ icon('user', 16) }}<span>Sign in</span></a>
-        <a class="btn btn-primary btn-block" href="{{ url_for('auth.register') }}">Sign up</a>
+        <a class="btn btn-primary btn-block" href="{{ url_for('auth.register') }}">Get started</a>
       {% endif %}
     </div>
   </nav>

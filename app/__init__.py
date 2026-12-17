@@ -195,10 +195,11 @@ def _register_template_helpers(app):
     from .services.notification_service import unread_count
     from .utils.filters import register_filters
     from .utils.destinations import flag_file
-    from .utils.icons import icon
+    from .utils.icons import icon, subject_icon
 
     register_filters(app)
     app.jinja_env.globals["icon"] = icon
+    app.jinja_env.globals["subject_icon"] = subject_icon
     app.jinja_env.globals["flag_file"] = flag_file
     app.jinja_env.globals["has_endpoint"] = lambda endpoint: endpoint in app.view_functions
     from .navigation import public_menu

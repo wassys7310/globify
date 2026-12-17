@@ -124,7 +124,7 @@ def test_destination_search_region_and_sort(client, catalog):
 
 def test_cards_never_invent_missing_facts(client, catalog):
     universities, programs, scholarships = (_get(client, u) for u in LISTS[:3])
-    assert "Not verified yet" in universities and "Not recorded yet" in universities
+    assert "Tuition not verified yet" in universities and "Type not recorded yet" in universities
     assert "Tuition and deadline not specified yet" in programs
     assert "Deadline not specified" in scholarships and "date-tile" not in scholarships
     for html in (universities, programs, scholarships):

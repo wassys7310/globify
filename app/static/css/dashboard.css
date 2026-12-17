@@ -14,7 +14,7 @@
 /* Group headings become buttons (main.js). On the icon rail every group stays open. */
 .sidebar-group-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .sidebar-group-toggle:hover { color: #dfe8ff; }
-.sidebar-group-toggle:focus-visible { outline: 2px solid #f6b545; outline-offset: 2px; }
+.sidebar-group-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sidebar-group-toggle .icon { transition: transform var(--transition); }
 .sidebar-section.is-closed .sidebar-group-toggle .icon { transform: rotate(-90deg); }
 @media (min-width: 1025px), (max-width: 768px) { .sidebar-section.is-closed ul { display: none; } }

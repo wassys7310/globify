@@ -8,10 +8,10 @@
 /* ---------- Discovery header (the same night sky as the homepage hero) ---------- */
 .disco-hero {
   position: relative; isolation: isolate; overflow: hidden; color: #c5d2ee; padding: 22px 0 32px;
-  background: radial-gradient(720px 420px at 84% 10%, rgba(64, 104, 232, .42), transparent 72%), linear-gradient(180deg, #0a1733 0%, #11265a 100%);
+  background: radial-gradient(720px 420px at 84% 10%, rgba(31, 95, 209, .42), transparent 72%), linear-gradient(180deg, #0b1b3a 0%, #11265a 100%);
 }
 .disco-route { position: absolute; right: -40px; top: 0; width: min(720px, 62%); height: 100%; max-width: none; z-index: -1; }
-.disco-route path { fill: none; stroke: rgba(246, 181, 69, .5); stroke-width: 2; stroke-dasharray: 3 11; stroke-linecap: round; }
+.disco-route path { fill: none; stroke: rgba(44, 199, 180, .5); stroke-width: 2; stroke-dasharray: 3 11; stroke-linecap: round; }
 .disco-route circle { fill: var(--accent); }
 .disco-hero .breadcrumb { margin-bottom: 16px; }
 .disco-hero .breadcrumb :is(a, span, li) { color: #a9badd; }
@@ -21,7 +21,7 @@
 .disco-lead { margin-top: 12px; max-width: 70ch; font-size: 1.0625rem; line-height: 1.6; text-wrap: pretty; }
 .disco-search { position: relative; display: flex; gap: 8px; margin-top: 20px; max-width: 760px; padding: 7px; border-radius: 16px; background: var(--surface); box-shadow: 0 26px 60px -26px rgba(2, 8, 26, .9); }
 .disco-search .input { flex: 1; min-width: 0; height: 48px; padding-left: 44px; border-color: transparent; font-size: 1rem; box-shadow: none; }
-.disco-search:focus-within { box-shadow: 0 0 0 3px rgba(246, 181, 69, .75); }
+.disco-search:focus-within { box-shadow: 0 0 0 3px rgba(44, 199, 180, .75); }
 .disco-search > .icon { position: absolute; left: 21px; top: 21px; color: var(--subtle); pointer-events: none; }
 .disco-search .btn { height: 48px; padding-inline: 24px; }
 .disco-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 18px 0 0; padding: 0; list-style: none; font-size: .9063rem; }
@@ -43,7 +43,7 @@
 .filter-group > summary::-webkit-details-marker { display: none; }
 .filter-group > summary .icon:last-child { margin-left: auto; color: var(--subtle); transition: transform var(--transition); }
 .filter-group[open] > summary .icon:last-child { transform: rotate(180deg); }
-.filter-group-on { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #2b4fd8; color: #fff; font-size: .6875rem; font-weight: 700; }
+.filter-group-on { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: var(--blue); color: #fff; font-size: .6875rem; font-weight: 700; }
 .filter-group-body { padding: 2px 0 8px; }
 .filter-group .filters-note { margin-bottom: 8px; }
 .filters.is-drawer .filters-actions { padding-top: 14px; margin-top: 0; border-top: 1px solid var(--border); }
@@ -86,7 +86,7 @@ body.has-drawer { overflow: hidden; }
 .results-controls .view-toggle .icon-btn { width: 40px; height: 38px; }
 .filter-chips { margin-bottom: 18px; }
 .filter-chip { padding: 6px 12px; font-weight: 550; background: var(--secondary-soft); border-color: transparent; color: var(--secondary); }
-html[data-theme="dark"] a.filter-chip { background-color: var(--secondary-soft); border-color: transparent; color: #b1c4ff; }
+html[data-theme="dark"] a.filter-chip { background-color: var(--secondary-soft); border-color: transparent; color: #b0c6ff; }
 .filter-chip .icon { opacity: .75; }
 .filter-clear { font-weight: 650; }
 .results-bar { position: absolute; left: 0; right: 0; top: -14px; height: 3px; border-radius: 99px; overflow: hidden; opacity: 0; pointer-events: none; }
@@ -168,8 +168,8 @@ html[data-theme="dark"] .level-pill.is-phd { background: rgba(170, 155, 255, .15
 .dest-cover .dest-flag { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; transition: transform 700ms var(--ease-out); }
 .dest-card:hover .dest-flag { transform: scale(1.07); }
 /* Soft fabric light across the flag, so it reads as a banner rather than a flat block of colour. */
-.dest-cover::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 -1px 0 rgba(10, 23, 51, .1);
-  background: linear-gradient(102deg, rgba(10, 23, 51, .2) 0%, rgba(255, 255, 255, .2) 22%, rgba(10, 23, 51, .12) 44%, rgba(255, 255, 255, .16) 64%, rgba(10, 23, 51, .2) 100%); }
+.dest-cover::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 -1px 0 rgba(11, 27, 58, .1);
+  background: linear-gradient(102deg, rgba(11, 27, 58, .2) 0%, rgba(255, 255, 255, .2) 22%, rgba(11, 27, 58, .12) 44%, rgba(255, 255, 255, .16) 64%, rgba(11, 27, 58, .2) 100%); }
 .dest-cover .country-code { display: grid; width: 100%; height: 100%; border-radius: 0; font-size: 2.5rem; background: var(--navy-2); color: #fff; }
 .dest-body { flex: 1; display: flex; flex-direction: column; padding: 16px 18px 16px; }
 .dest-region { font-size: .8125rem; color: var(--muted); }
@@ -195,7 +195,7 @@ html[data-theme="dark"] .level-pill.is-phd { background: rgba(170, 155, 255, .15
 }
 .region-link:hover { border-color: var(--secondary); color: var(--secondary); text-decoration: none; }
 .region-link[aria-current], html[data-theme="dark"] .region-link[aria-current]:hover { background: var(--navy-2); border-color: var(--navy-2); color: #fff; }
-html[data-theme="dark"] .region-link[aria-current], html[data-theme="dark"] .region-link[aria-current]:hover { background: #dfe8ff; border-color: #dfe8ff; color: #0a1733; }
+html[data-theme="dark"] .region-link[aria-current], html[data-theme="dark"] .region-link[aria-current]:hover { background: #dfe8ff; border-color: #dfe8ff; color: #0b1b3a; }
 .region-link span { margin-left: 6px; opacity: .72; font-variant-numeric: tabular-nums; }
 
 /* ---------- Scholarship tickets: funding and deadline on the stub (homepage and catalogue) ---------- */
@@ -241,7 +241,7 @@ html[data-theme="dark"] .region-link[aria-current], html[data-theme="dark"] .reg
 
 /* ---------- Compare tray ---------- */
 .compare-tray {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; background: #0a1733; color: #c5d2ee; box-shadow: 0 -18px 50px -18px rgba(2, 8, 26, .6);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 80; background: #0b1b3a; color: #c5d2ee; box-shadow: 0 -18px 50px -18px rgba(2, 8, 26, .6);
   border-top: 1px solid rgba(255, 255, 255, .14); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); animation: tray-in 320ms var(--ease-out);
 }
 @keyframes tray-in { from { transform: translateY(100%); } to { transform: none; } }

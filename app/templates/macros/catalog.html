@@ -126,9 +126,11 @@
     <dl class="card-facts">
       {{ card_fact('book', 'Programs', n ~ ' program' ~ ('' if n == 1 else 's') ~ ' listed') }}
       {{ card_fact('graduation', 'Degree levels', u.degree_level_list|join(', ')) }}
-      {{ card_fact('wallet', 'Tuition', fee, 'Not verified yet') }}
-      {{ card_fact('university', 'Type', u.institution_type, 'Not recorded yet') }}
+      {% if fee %}{{ card_fact('wallet', 'Tuition', fee) }}{% endif %}
+      {% if u.institution_type %}{{ card_fact('university', 'Type', u.institution_type) }}{% endif %}
     </dl>
+    {% set gaps = ([] if fee else ['Tuition not verified yet']) + ([] if u.institution_type else ['Type not recorded yet']) %}
+    {% if gaps %}<p class="card-gaps">{{ icon('info', 14) }}<span>{{ gaps|join(' · ') }}</span></p>{% endif %}
     <div class="card-foot">{{ source_flag(u) }}{% if facts and facts.scholarships %}<span class="fact-note">{{ icon('award', 14) }} {{ facts.scholarships }} scholarship{{ '' if facts.scholarships == 1 else 's' }} listed</span>{% endif %}
       {{ card_actions('university', u, url_for('universities.detail', university_id=u.id), 'View details') }}</div>
   </article>

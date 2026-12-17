@@ -41,10 +41,6 @@
 {% block content %}
 {% set student = current_user.is_authenticated and current_user.is_student %}
 {% set student_tools = student or not current_user.is_authenticated %}
-{# "Build my study plan": the roadmap for students, an account for visitors, the dashboard for staff. #}
-{% if student %}{% set plan_url = url_for('student.roadmap') %}
-{% elif current_user.is_authenticated %}{% set plan_url = dashboard_url %}
-{% else %}{% set plan_url = url_for('auth.register') %}{% endif %}
 
 {# ============================== Hero ============================== #}
 <section class="home-hero" aria-labelledby="hero-title">
@@ -96,9 +92,8 @@
       </div>
 
       <div class="home-hero-actions">
-        {% if current_user.is_authenticated %}<a class="btn btn-light btn-lg" href="{{ dashboard_url }}">Go to my dashboard</a>
-        {% else %}<a class="btn btn-light btn-lg" href="{{ url_for('auth.register') }}">Create your free account</a>{% endif %}
-        <a class="btn btn-outline-light btn-lg" href="{{ url_for('finder.index') }}">{{ icon('compass', 18) }} Find my options</a>
+        <a class="btn btn-accent btn-lg" href="{{ url_for('universities.index') }}">{{ icon('university', 18) }} Explore universities</a>
+        <a class="btn btn-outline-light btn-lg" href="{{ url_for('programs.index') }}">{{ icon('book', 18) }} Find your program</a>
       </div>
       <p class="hero-footnote">{{ icon('shield', 16) }} Free for students. Guidance and information, never admission guarantees.</p>
     </div>
@@ -231,6 +226,17 @@
       </div>
       <a class="link-more" href="{{ url_for('programs.index') }}">Search programs {{ icon('arrow-right', 16) }}</a>
     </div>
+    {% if subjects %}
+    <ul class="subject-grid" aria-label="Browse programs by subject">
+      {% for field, n in subjects %}
+      <li><a class="subject-tile" href="{{ url_for('programs.index', field=field) }}">
+        <span class="subject-icon" aria-hidden="true">{{ icon(subject_icon(field), 20) }}</span>
+        <span class="subject-name">{{ field }}</span>
+        <span class="subject-count">{{ n }} program{{ 's' if n != 1 }}</span>
+      </a></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
     <div class="results-grid">{% for p in popular_programs %}{{ program_card(p) }}{% endfor %}</div>
   </div>
 </section>
@@ -278,7 +284,7 @@
 {% set compare_url = url_for('student.compare') if student_tools else url_for('programs.index') %}
 {# Guide-based stages link only when matching guides are published (same source as the navbar). #}
 {% set prepare = {} %}
-{% for group in public_menu() if group.key == 'prepare' %}{% for item in group.links %}{% set _ = prepare.update({item.label: item.url}) %}{% endfor %}{% endfor %}
+{% for group in public_menu() if group.key == 'resources' %}{% for item in group.links %}{% set _ = prepare.update({item.label: item.url}) %}{% endfor %}{% endfor %}
 {% set stages = [
   {'key': 'explore', 'icon': 'compass', 'name': 'Explore', 'title': 'See what is out there',
    'text': 'Start wide. Look at countries, universities and programs in one place instead of dozens of tabs.',
@@ -415,14 +421,6 @@
       </article>
       {% endfor %}
 
-      <article class="feature feature-roadmap">
-        <div>
-          <span class="feature-icon" aria-hidden="true">{{ icon('route', 22) }}</span>
-          <h3 class="feature-title"><a href="{{ plan_url }}">Your roadmap in 12 steps</a></h3>
-          <p class="feature-text">Tick off each step as you go. Hints appear when your saved data suggests a step is done, but nothing is ticked for you.</p>
-        </div>
-        <ol class="roadmap-chips">{% for step in roadmap %}<li><span class="roadmap-chip-num" aria-hidden="true">{{ loop.index }}</span>{{ step.title }}</li>{% endfor %}</ol>
-      </article>
     </div>
   </div>
 </section>

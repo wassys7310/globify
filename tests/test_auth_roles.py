@@ -27,7 +27,7 @@ def _header(html):
 # 1-2. Logged-out navigation -----------------------------------------------------------------
 def test_logged_out_header_shows_log_in_and_sign_up_only(client, app):
     header = _header(client.get("/").get_data(as_text=True))
-    assert 'href="/login"' in header and ">Sign in<" in header and ">Sign up<" in header
+    assert 'href="/login"' in header and ">Sign in<" in header and ">Get started<" in header
     assert "Sign out" not in header and "Dashboard" not in header
 
 
@@ -57,17 +57,18 @@ def test_each_role_signs_in_and_sees_its_navigation(app, people, role, endpoint,
 def test_public_menus_follow_the_role(app, people):
     def menus(client):
         header = _header(client.get("/").get_data(as_text=True))
-        return {key for key in ("explore", "plan", "prepare", "guidance") if f'id="menu-{key}"' in header}
+        found = {key for key in ("resources", "about") if f'id="menu-{key}"' in header}
+        return found | ({"explore"} if 'class="menu-direct' in header else set())
 
     visitor = menus(app.test_client())            # menus are content-driven, so compare with a visitor's
-    assert {"explore", "plan", "guidance"} <= visitor
+    assert {"explore", "resources", "about"} <= visitor
     seen = {}
     for role in ("student", "expert", "admin"):
         c = app.test_client()
         _sign_in(c, people[role].email, role)
         seen[role] = menus(c)
     assert seen["student"] == visitor
-    assert seen["expert"] == visitor & {"explore", "guidance"}
+    assert seen["expert"] == visitor
     assert seen["admin"] == set()
 
 

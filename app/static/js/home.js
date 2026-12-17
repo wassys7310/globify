@@ -147,7 +147,7 @@
           return project([a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q], 1 + height * Math.sin(k * Math.PI));
         };
         const seen = (p) => p[2] > 0 || Math.hypot(p[0] - C, p[1] - C) > R;
-        ctx.strokeStyle = "#f6b545"; ctx.lineWidth = 2; ctx.lineCap = "round";
+        ctx.strokeStyle = "#2cc7b4"; ctx.lineWidth = 2; ctx.lineCap = "round";
         ctx.beginPath();
         let pen = false;
         for (let i = 0; i <= 48; i++) {
@@ -177,7 +177,7 @@
           ctx.strokeStyle = `rgba(246,181,69,${0.75 * (1 - pulse)})`; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(p[0], p[1], 6 + 14 * pulse, 0, 7); ctx.stroke();
         }
-        ctx.fillStyle = "#f6b545"; ctx.strokeStyle = "#0a1733"; ctx.lineWidth = 2;
+        ctx.fillStyle = "#2cc7b4"; ctx.strokeStyle = "#0b1b3a"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p[0], p[1], here ? 6.5 : 4.5, 0, 7); ctx.fill(); ctx.stroke();
       });
 

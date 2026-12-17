@@ -7,7 +7,7 @@
 {% endmacro %}
 {# Guide topics are linked only while matching guides are published (same source as the navbar). #}
 {% set topics = {} %}
-{% for group in public_menu() if group.key == 'prepare' %}{% for item in group.links %}{% set _ = topics.update({item.label: item.url}) %}{% endfor %}{% endfor %}
+{% for group in public_menu() if group.key == 'resources' %}{% for item in group.links %}{% set _ = topics.update({item.label: item.url}) %}{% endfor %}{% endfor %}
 <footer class="footer">
   <div class="container footer-grid">
     <div class="footer-brand">

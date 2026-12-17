@@ -72,7 +72,7 @@ def test_planned_features_are_marked_and_not_links(client, site, monkeypatch):
 
     def with_planned_item():
         planned = navigation.MenuLink("Planned tool", "Not built yet", "calendar", soon=True)
-        return [navigation.MenuGroup(g.key, g.label, g.links + (planned,), g.active) if g.key == "plan" else g
+        return [navigation.MenuGroup(g.key, g.label, g.links + (planned,), g.active) if g.key == "resources" else g
                 for g in real()]
     monkeypatch.setitem(client.application.jinja_env.globals, "public_menu", with_planned_item)
     html = _home(client)
@@ -94,8 +94,11 @@ def test_footer_has_no_placeholders_and_disclaimer_anchor_exists(client, site):
 # ---------------------------------------------------------------------------
 def test_menu_groups_and_guide_topics(client, site):
     html = _home(client)
-    for label in ("Explore", "Plan", "Prepare", "Guidance"):
-        assert f'aria-controls="menu-{label.lower()}"' in html
+    for key in ("resources", "about"):
+        assert f'aria-controls="menu-{key}"' in html
+    header = html.split("<main")[0]
+    for href in ("/universities/", "/destinations", "/programs/", "/scholarships/"):   # direct links, no menu to open
+        assert f'class="menu-direct' in header and f'href="{href}"' in header, href
     for href in ("/guides?category=Documents", "/guides?category=Visa+Information",
                  "/guides?category=Student+Life&q=accommodation", "/guides?category=Student+Life&q=arrival"):
         assert f'href="{href}"' in html.replace("&amp;", "&"), href
@@ -123,7 +126,7 @@ def test_student_only_tools_follow_role(app, site, role, shown):
 def test_menus_are_accessible_disclosures(client, site):
     html = _home(client)
     triggers = re.findall(r'<button class="menu-trigger[^"]*" type="button" aria-expanded="false"\s+aria-controls="(menu-\w+)"', html)
-    assert len(triggers) == 4
+    assert len(triggers) == 2
     for panel_id in triggers:
         assert f'id="{panel_id}" hidden' in html
     assert 'role="menu"' not in html.split("<main")[0]   # site navigation, not an application menu
