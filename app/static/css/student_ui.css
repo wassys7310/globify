@@ -422,3 +422,20 @@ html[data-theme="dark"] .dl-personal { --cat: #aebbd3; --cat-soft: rgba(174, 187
 .su-next-card .btn { white-space: normal; text-align: left; }
 .su-next-card .su-reqs { flex-basis: min(320px, 100%); }
 @media (max-width: 480px) { .cc-journey-body { min-width: 0; } .cc-journey-body .btn { white-space: normal; text-align: left; padding-inline: 0; } }
+
+/* ---------- Dec 2026 redesign: student workspace ---------- */
+/* Profile completion sits in the hero facts, so it is visible on arrival. */
+.su-hero-profile dd a { color: #fff; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 3px; }
+.su-hero-bar { display: block; height: 5px; margin-top: 7px; max-width: 140px; border-radius: 99px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.su-hero-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+
+/* Overview: the first four counts lead; the preparation counts below them are a quieter second row. */
+.su-kpis li:nth-child(n+5) a { padding-block: 12px 14px; background: var(--surface-muted); }
+.su-kpis li:nth-child(n+5) strong { font-size: 1.125rem; }
+.su-kpis li:nth-child(n+5) .su-kpi-icon { background: var(--surface); }
+html[data-theme="dark"] .su-kpis li:nth-child(n+5) a { background: rgba(255, 255, 255, .03); }
+.su-kpis li:nth-child(n+5) a:hover { background: var(--secondary-soft); }
+
+/* Next steps: a slimmer priority edge so four urgent items don't read as an alarm. */
+.cc-step { border-left-width: 3px; }
+.su-hero-ring .su-ring-fill { stroke: var(--accent); }

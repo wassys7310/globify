@@ -30,6 +30,8 @@
     <div><dt>Field</dt><dd>{{ w.fields|join(', ') if w.fields else 'Not chosen yet' }}</dd></div>
     <div><dt>Intended intake</dt><dd>{{ w.intake or 'Not chosen yet' }}</dd></div>
     <div><dt>Nationality</dt><dd>{{ w.nationality or 'Not added' }}</dd></div>
+    <div class="su-hero-profile"><dt>Profile</dt><dd><a href="{{ url_for('student.profile') }}">{{ w.completion }}% complete</a>
+      <span class="su-hero-bar" aria-hidden="true"><span style="width: {{ w.completion }}%"></span></span></dd></div>
   </dl>
 </header>
 {% endblock %}

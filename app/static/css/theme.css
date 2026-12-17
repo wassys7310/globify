@@ -733,3 +733,15 @@ html[data-theme="dark"] .table tbody tr:hover { background: rgba(134, 169, 255, 
 /* Country cards: a shorter flag band so the name and facts lead. */
 .dest-cover { height: 84px; }
 @media (max-width: 768px) { .dest-cover { height: 72px; } }
+
+/* ---------- Admin and expert workspaces v2 ---------- */
+/* One accent for both workspaces (blue); figure icons share it, red only where something needs attention.
+   Charts keep their distinct series colours because those colours carry meaning. */
+.ws-admin, .ws-expert { --ws-accent: var(--blue); --ws-accent-soft: var(--secondary-soft); }
+.kpi:not(.kpi-rose) { --kpi: var(--blue); }
+html[data-theme="dark"] .kpi:not(.kpi-rose) { --kpi: #86a9ff; }
+/* Short labels in tables and cards never break mid-word. */
+.badge, .tag, .level-pill { white-space: nowrap; }
+html[data-theme="dark"] :is(.ws-admin, .ws-expert) { --ws-accent: #86a9ff; --ws-accent-soft: rgba(134, 169, 255, .14); }
+.ws-admin .sidebar-link.is-active .icon { color: #fff; }
+.ws-hero, .ws-hero-expert { background: radial-gradient(600px 260px at 100% 0%, rgba(44, 199, 180, .2), transparent 60%), var(--grad-night); }
