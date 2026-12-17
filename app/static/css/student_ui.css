@@ -46,7 +46,6 @@ html[data-theme="dark"] {
 .tag-count { font-variant-numeric: tabular-nums; }
 .su-tone-success { --tone: var(--success); } .su-tone-warning { --tone: var(--warning); } .su-tone-danger { --tone: var(--danger); }
 .su-tone-info { --tone: var(--info); } .su-tone-neutral { --tone: var(--muted); }
-.app-content > .su-hero, .app-content > .su-hero ~ * { animation: rise-in 520ms var(--ease-out) both; }
 
 /* ---------- Dashboard hero ---------- */
 .su-hero {
@@ -351,6 +350,7 @@ html[data-theme="dark"] .dl-personal { --cat: #aebbd3; --cat-soft: rgba(174, 187
   .su-money div:nth-child(odd) { padding-left: 0; border-left: 0; }
 }
 @media (max-width: 900px) {
+  .su-hero-route { display: none; }
   .su-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .su-prep, .su-req-cols { grid-template-columns: minmax(0, 1fr); }
   .su-doc-overview { grid-template-columns: minmax(0, 1fr); gap: 20px; }

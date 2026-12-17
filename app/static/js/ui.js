@@ -3,8 +3,8 @@
    - light/dark theme toggle (remembered in localStorage)
    - navbar shadow on scroll, reading-progress bar, back-to-top button
    - scroll-reveal entrance animations with a gentle stagger
-   - cursor spotlight on cards, ripple on buttons
-   - count-up animation for numeric stat values (the final number is the real value)
+   - count-up animation for the public homepage figures (the final number is the real value)
+   Workspaces (student, expert, admin) show their content at once: no reveal or count-up there.
    All motion is skipped when the user prefers reduced motion. */
 (function () {
   "use strict";
@@ -62,12 +62,11 @@
   /* ---------- Reveal on scroll ---------- */
   const REVEAL = [
     ".home-section-head", ".dest-item", ".award", ".feature", ".tool-panel",
-    ".results-grid > *", ".entity-card", ".hub-section", ".stat-grid > *", ".dashboard-grid > *",
-    ".app-content > .dashboard-card", ".cc-grid > *", ".footer-grid > *",
+    ".results-grid > *", ".entity-card", ".hub-section", ".cc-grid > *",
   ].join(",");
   function initReveal() {
     if (reduceMotion || !("IntersectionObserver" in window)) return;
-    const items = [...document.querySelectorAll(REVEAL)].filter((el) => !el.closest("[hidden], .menu-panel, .mobile-nav"));
+    const items = [...document.querySelectorAll(REVEAL)].filter((el) => !el.closest("[hidden], .menu-panel, .mobile-nav, .app-shell"));
     if (!items.length) return;
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -79,50 +78,18 @@
     items.forEach((el) => {
       const siblings = el.parentElement ? [...el.parentElement.children] : [el];
       const index = Math.max(0, siblings.indexOf(el));
-      el.style.setProperty("--reveal-delay", Math.min(index, 8) * 60 + "ms");
+      el.style.setProperty("--reveal-delay", Math.min(index, 6) * 40 + "ms");
       el.classList.add("reveal");
       io.observe(el);
     });
     // Safety net: never leave content hidden (e.g. printing, odd layouts).
-    setTimeout(() => items.forEach((el) => el.classList.add("is-visible")), 2500);
-  }
-
-  /* ---------- Cursor spotlight on cards ---------- */
-  function initSpotlight() {
-    if (window.matchMedia("(hover: none)").matches) return;
-    const cards = document.querySelectorAll(".dashboard-card, .stat-card, .entity-card, .tool-card, .tool-panel, .card, .hub-card, .dest-card, .feature");
-    cards.forEach((card) => {
-      card.classList.add("spotlight");
-      card.addEventListener("pointermove", (e) => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty("--mx", (e.clientX - r.left) + "px");
-        card.style.setProperty("--my", (e.clientY - r.top) + "px");
-      });
-    });
-  }
-
-  /* ---------- Ripple on buttons ---------- */
-  function initRipple() {
-    if (reduceMotion) return;
-    document.addEventListener("pointerdown", (e) => {
-      const btn = e.target.closest(".btn, .to-top");
-      if (!btn || btn.disabled) return;
-      const r = btn.getBoundingClientRect();
-      const size = Math.max(r.width, r.height);
-      const dot = document.createElement("span");
-      dot.className = "ripple";
-      dot.style.width = dot.style.height = size + "px";
-      dot.style.left = (e.clientX - r.left - size / 2) + "px";
-      dot.style.top = (e.clientY - r.top - size / 2) + "px";
-      btn.appendChild(dot);
-      dot.addEventListener("animationend", () => dot.remove());
-    });
+    setTimeout(() => items.forEach((el) => el.classList.add("is-visible")), 1500);
   }
 
   /* ---------- Count-up for whole-number stats ---------- */
   function initCounters() {
     if (reduceMotion || !("IntersectionObserver" in window)) return;
-    const els = [...document.querySelectorAll(".stat-value, .hero-stats strong, [data-count-up]")].filter((el) => {
+    const els = [...document.querySelectorAll(".hero-stats strong, [data-count-up]")].filter((el) => {
       return el.children.length === 0 && /^\d{1,3}(,\d{3})*$|^\d+$/.test(el.textContent.trim());
     });
     const io = new IntersectionObserver((entries) => {
@@ -153,8 +120,6 @@
     initTheme();
     initScroll();
     initReveal();
-    initSpotlight();
-    initRipple();
     initCounters();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

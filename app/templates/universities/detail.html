@@ -57,7 +57,7 @@
           {% if u.website_url|safe_url %}<a class="btn btn-ghost" href="{{ u.website_url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 15) }} Official website<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
         </div>
       </div>
-      <span class="hub-art campus-{{ u.id % 4 }}" aria-hidden="true"></span>
+      <span class="hub-art campus-{{ u.id % 4 }}" aria-hidden="true"><span class="hub-art-mark">{{ u.logo_initials }}</span><span class="hub-art-caption">{{ u.name }}</span></span>
     </div>
   </div>
 </section>

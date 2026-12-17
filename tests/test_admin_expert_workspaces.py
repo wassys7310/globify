@@ -517,3 +517,14 @@ def test_charts_have_text_alternatives(admin, world):
     html = _text(admin.get("/admin/dashboard"))
     assert 'role="img" aria-label="Applications by stage: Preparing 1"' in html
     assert 'class="donut-legend"' in html
+
+
+def test_catalogue_data_hub_counts_partly_verified_records(admin, monkeypatch):
+    """A list with some verified and some unverified records shows how many are left (it used to fail with a 500)."""
+    from app.admin_resources import RESOURCES
+    from app.routes import admin as admin_routes
+    monkeypatch.setattr(admin_routes, "_resource_cards",
+                        lambda keys: [{"r": RESOURCES["country_info"], "total": 3, "verified": 1}])
+    response = admin.get("/admin/catalogue-data")
+    assert response.status_code == 200
+    assert "2 unverified" in _text(response)

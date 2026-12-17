@@ -27,7 +27,7 @@
             <span class="hub-tile-title">{{ c.r.plural|capitalize if c.r.plural[0].islower() else c.r.plural }}</span>
             <span class="hub-tile-meta">{{ c.total }} record{{ '' if c.total == 1 else 's' }}{% if c.verified is not none %} · {{ c.verified }} verified{% endif %}</span>
           </span>
-          {% if c.total and c.verified is not none %}{{ badge('All verified', 'success') if c.verified == c.total else badge(c.total - c.verified ~ ' unverified', 'warning') }}
+          {% if c.total and c.verified is not none %}{{ badge('All verified', 'success') if c.verified == c.total else badge((c.total - c.verified) ~ ' unverified', 'warning') }}
           {% elif not c.total %}{{ badge('Empty', 'neutral') }}{% endif %}
         </a>
       {% endfor %}

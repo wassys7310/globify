@@ -1,5 +1,6 @@
 <header class="topbar">
   <button class="icon-btn topbar-menu" type="button" data-sidebar-toggle aria-controls="app-sidebar" aria-expanded="false" aria-label="Open navigation">{{ icon('menu', 20) }}</button>
+  <a class="brand topbar-brand" href="{{ dashboard_url }}" aria-label="{{ app_name }} home">{% include "partials/_brand_mark.html" %}<span class="brand-text">{{ app_name }}</span></a>
   <div class="topbar-spacer"></div>
   {% include "partials/_theme_toggle.html" %}
   {% if current_user.is_demo %}<span class="badge badge-warning" title="Seeded demo account">Demo account</span>{% endif %}
