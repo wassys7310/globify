@@ -1,0 +1,19 @@
+# Visits the live site every 10 minutes so Render's free plan does not put it to sleep.
+name: Keep site awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Visit the site
+        run: |
+          curl --silent --show-error --fail --location \
+            --max-time 90 --retry 3 --retry-delay 10 --retry-all-errors \
+            --output /dev/null --write-out "HTTP %{http_code} in %{time_total}s\n" \
+            https://globify-ye6s.onrender.com/
